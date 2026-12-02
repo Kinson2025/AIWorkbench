@@ -106,10 +106,19 @@ def focus(event):
 class Panel:
     def __init__(self,root):
         self.root=root; self.cfg=settings()
-        self.game=0; self.recent=read("recent.json",[]); self.pending=[]
-        self._found=0; self.results=queue.SimpleQueue(); self.tray_q=queue.Queue()
-        threading.Thread(target=self._poll_game,daemon=True).start()
+        self.recent=read("recent.json",[]); self.pending=[]
+        self.results=queue.SimpleQueue(); self.tray_q=queue.Queue()
         self.draft=deepcopy(self.cfg); self.saved_login=starts_at_login()
+        if "windows" not in self.cfg:
+            seed=[]
+            g=win.game(self.cfg.get("project",""))
+            if g:
+                i=win.info(g)
+                seed=[dict(id=uuid.uuid4().hex,name=i["title"],exe=i["exe"],cls=i["cls"],
+                           title=i["title"],layout=self.cfg.get("high"),auto=True)]
+            self.cfg["windows"]=seed; self.draft["windows"]=deepcopy(seed)
+            save("settings.json",self.cfg)
+        threading.Thread(target=self._poll_windows,daemon=True).start()
         root.title("AI工作台"); root.geometry("740x570+50+80");root.minsize(590,460)
         root.protocol("WM_DELETE_WINDOW",self.cancel)
         outer=ttk.Frame(root,padding=12);outer.pack(fill="both",expand=True)
@@ -121,17 +130,26 @@ class Panel:
         self.tabs=ttk.Notebook(outer);self.tabs.pack(fill="both",expand=True)
         frame,project,settings_page=[ttk.Frame(self.tabs,padding=12) for _ in range(3)]
         for page,name in zip((frame,project,settings_page),("终端","项目","设置")): self.tabs.add(page,text=name)
-        pg=ttk.LabelFrame(project,text="游戏项目",padding=10);pg.pack(fill="x")
-        self.project=ttk.Label(pg,wraplength=530); self.project.pack(anchor="w",pady=5)
+        pg=ttk.LabelFrame(project,text="项目",padding=10);pg.pack(fill="x")
         a=ttk.Frame(pg); a.pack(anchor="w")
-        self.button(a,"选择项目",self.pick); self.button(a,"启动 / 显示游戏",self.launch)
-        self.button(a,"截取游戏窗口",self.shot)
-        gl=ttk.LabelFrame(project,text="游戏窗口布局",padding=10);gl.pack(fill="x",pady=10)
-        self.button(gl,"应用布局",self.restore_game); self.button(gl,"设置布局",self.manual_game)
-        self.game_bar=ttk.Frame(project,padding=6);self.game_bar.pack(fill="x");self.game_bar.pack_forget()
-        self.game_label=ttk.Label(self.game_bar,wraplength=470);self.game_label.pack(side="left",fill="x",expand=True)
-        ttk.Button(self.game_bar,text="确认",command=lambda:self.guard(self.confirm_game)).pack(side="right")
-        ttk.Button(self.game_bar,text="取消",command=self.cancel_game).pack(side="right",padx=4)
+        self.button(a,"截取窗口",self.shot)
+        wl=ttk.LabelFrame(project,text="窗口布局",padding=10);wl.pack(fill="both",expand=True,pady=10)
+        self.wlist=ttk.Treeview(wl,columns=("name","match","auto"),show="headings",height=5,selectmode="browse")
+        for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(180,260,50)):
+            self.wlist.heading(key,text=label);self.wlist.column(key,width=width,minwidth=40,stretch=key=="match")
+        self.wlist.pack(fill="both",expand=True)
+        self.wlist.bind("<<TreeviewSelect>>",self.on_wselect)
+        wb=ttk.Frame(wl);wb.pack(anchor="w",pady=4)
+        self.button(wb,"新增",self.add_window)
+        self.button(wb,"设置布局",self.set_layout)
+        self.button(wb,"应用布局",self.apply_layout)
+        self.button(wb,"删除",self.del_window)
+        self.auto_var=tk.BooleanVar()
+        ttk.Checkbutton(wb,text="自动套用",variable=self.auto_var,command=self.toggle_auto).pack(side="left",padx=8)
+        self.proj_bar=ttk.Frame(project,padding=6);self.proj_bar.pack(fill="x");self.proj_bar.pack_forget()
+        self.proj_label=ttk.Label(self.proj_bar,wraplength=470);self.proj_label.pack(side="left",fill="x",expand=True)
+        ttk.Button(self.proj_bar,text="确认",command=lambda:self.guard(self.confirm_proj)).pack(side="right")
+        ttk.Button(self.proj_bar,text="取消",command=self.cancel_proj).pack(side="right",padx=4)
         group=ttk.LabelFrame(frame,text="通知"); group.pack(fill="x",pady=8)
         self.switches={}
         for i,(source,name) in enumerate(SOURCES.items()):
@@ -190,7 +208,7 @@ class Panel:
         ttk.Button(frame,text=text,command=lambda:self.guard(fn)).pack(side="left",padx=(0,5))
 
     def refresh(self):
-        self.project.config(text="项目："+str(Path(self.draft["project"]).parent))
+        self.refresh_wlist()
         self.list.delete(*self.list.get_children())
         for i,e in enumerate(self.recent):
             ts=e.get("time");stamp=time.strftime("%m-%d %H:%M:%S",time.localtime(ts/1000)) if ts else "—"
@@ -218,10 +236,6 @@ class Panel:
         self.draft=deepcopy(self.cfg)
         for s,v in self.switches.items(): v.set(enabled(self.cfg,s))
         self.login.set(self.saved_login);self.changed();self.refresh();self.root.withdraw()
-
-    def pick(self):
-        p=filedialog.askopenfilename(filetypes=[("Godot 项目","project.godot")])
-        if p: self.draft["project"]=p; self.changed(); self.refresh()
 
     def manual_layout(self):
         dlg=tk.Toplevel(self.root);dlg.title("选择要摆放的终端");dlg.transient(self.root)
@@ -258,41 +272,106 @@ class Panel:
     def restore(self):
         for h in win.terminals(): win.move(h,terminal_rect(self.cfg,win.workarea(h)))
 
-    def restore_game(self):
-        if self.game: win.move(self.game,position(self.cfg["high"],win.workarea(self.game)))
+    # ---- generic window registry (项目 page) ----
+    def entries(self): return self.cfg.setdefault("windows",[])
 
-    def manual_game(self):
-        if not self.game or not gui.IsWindow(self.game) or gui.IsIconic(self.game):
-            raise ValueError("请先启动并显示游戏窗口。")
-        self.game_label.config(text="把游戏窗口拖到想要的位置，然后点「确认」。")
-        self.game_bar.pack(fill="x",before=self.status)
+    def refresh_wlist(self):
+        sel=self.wlist.selection()
+        self.wlist.delete(*self.wlist.get_children())
+        for i,e in enumerate(self.entries()):
+            m=" / ".join(x for x in (Path(e["exe"]).name if e.get("exe") else "",e.get("cls",""),e.get("title","")) if x)
+            self.wlist.insert("","end",iid=str(i),values=(e.get("name",""),m,"是" if e.get("auto") else "否"))
+        if sel and sel[0] in self.wlist.get_children(): self.wlist.selection_set(sel[0])
 
-    def confirm_game(self):
-        if not self.game or not gui.IsWindow(self.game) or gui.IsIconic(self.game):
-            raise ValueError("游戏窗口已关闭或最小化，请重新设置。")
-        rect=normalized(gui.GetWindowRect(self.game),win.workarea(self.game))
-        self.cfg["high"]=rect; self.draft["high"]=rect
-        save("settings.json",self.cfg)
-        self.changed();self.cancel_game()
+    def sel_entry(self):
+        s=self.wlist.selection()
+        return self.entries()[int(s[0])] if s else None
 
-    def cancel_game(self):
-        self.game_bar.pack_forget()
+    def on_wselect(self,_=None):
+        e=self.sel_entry(); self.auto_var.set(bool(e and e.get("auto")))
 
-    def launch(self):
-        if self.cfg["project"]!=self.draft["project"]: raise ValueError("请先应用新的项目选择。")
-        if self.game and gui.IsWindow(self.game):
-            if gui.IsIconic(self.game): gui.ShowWindow(self.game,wc.SW_RESTORE)
-            gui.SetForegroundWindow(self.game); return
-        if not Path(self.cfg["project"]).is_file(): raise ValueError("请先选择 project.godot")
-        if not ENGINE.is_file(): raise ValueError(f"未找到指定 Godot 4.3：{ENGINE}")
-        project=Path(self.cfg["project"]).parent
-        # The reference project already has a verified prepare/import launcher.
-        if project.resolve()==PROJECT.parent.resolve():
-            subprocess.Popen(["powershell","-NoProfile","-ExecutionPolicy","Bypass","-File",str(project/"tools/start_game.ps1")],creationflags=subprocess.CREATE_NO_WINDOW)
-        else: subprocess.Popen([str(ENGINE),"--path",str(project)])
+    def save_windows(self):
+        self.draft["windows"]=deepcopy(self.cfg["windows"])
+        save("settings.json",self.cfg); self.refresh_wlist()
+
+    def _window_picker(self,on_pick,title,allow_launch=False):
+        dlg=tk.Toplevel(self.root);dlg.title(title);dlg.transient(self.root)
+        box=ttk.Frame(dlg);box.pack(fill="both",expand=True)
+        def rebuild():
+            for w in box.winfo_children(): w.destroy()
+            for i in win.all_windows():
+                if i["cls"] in ("TkTopLevel","LocalGameBenchTray"): continue
+                def pick(i=i):
+                    dlg.destroy(); on_pick(i)
+                ttk.Button(box,text=i["title"] or i["cls"],command=pick).pack(fill="x",padx=8,pady=2)
+        rebuild()
+        if allow_launch:
+            def launch():
+                p=filedialog.askopenfilename(parent=dlg,filetypes=[("程序 / Godot 项目","*.exe *.godot"),("所有文件","*.*")])
+                if not p: return
+                if p.lower().endswith(".godot"): subprocess.Popen([str(ENGINE),"--path",str(Path(p).parent)])
+                else: subprocess.Popen([p])
+                dlg.after(1200,rebuild)
+            ttk.Button(dlg,text="启动…",command=launch).pack(pady=4)
+        ttk.Button(dlg,text="取消",command=dlg.destroy).pack()
+        dlg.update_idletasks()
+        w,h=dlg.winfo_reqwidth(),dlg.winfo_reqheight()
+        x=self.root.winfo_rootx()+(self.root.winfo_width()-w)//2
+        y=self.root.winfo_rooty()+(self.root.winfo_height()-h)//2
+        dlg.geometry("+%d+%d"%(max(0,x),max(0,y))); dlg.grab_set()
+
+    def add_window(self):
+        def create(i):
+            e=dict(id=uuid.uuid4().hex,name=i["title"] or i["cls"],exe=i["exe"],cls=i["cls"],
+                   title=i["title"],layout=None,auto=True)
+            self.entries().append(e); self.save_windows()
+            self.wlist.selection_set(str(len(self.entries())-1)); self.on_wselect()
+        self._window_picker(create,"新增窗口",allow_launch=True)
+
+    def set_layout(self):
+        e=self.sel_entry()
+        if not e: raise ValueError("请先在列表选择一条窗口。")
+        hs=win.match(e)
+        if not hs: raise ValueError("「%s」当前未打开，请先打开它。"%e["name"])
+        self._proj_hwnd=hs[0]
+        self.proj_label.config(text="把「%s」拖到想要的位置，然后点「确认」。"%e["name"])
+        self.proj_bar.pack(fill="x",before=self.status)
+
+    def confirm_proj(self):
+        h=getattr(self,"_proj_hwnd",0); e=self.sel_entry()
+        if not e or not h or not gui.IsWindow(h) or gui.IsIconic(h):
+            raise ValueError("窗口已关闭或最小化，请重新设置。")
+        e["layout"]=normalized(gui.GetWindowRect(h),win.workarea(h))
+        self.save_windows(); self.cancel_proj()
+
+    def cancel_proj(self):
+        self._proj_hwnd=0; self.proj_bar.pack_forget()
+
+    def apply_layout(self):
+        e=self.sel_entry()
+        if not e: raise ValueError("请先在列表选择一条窗口。")
+        if not e.get("layout"): raise ValueError("该窗口尚未设置布局。")
+        hs=win.match(e)
+        if not hs: raise ValueError("「%s」当前未打开。"%e["name"])
+        for h in hs:
+            if not gui.IsIconic(h): win.move(h,position(e["layout"],win.workarea(h)))
+
+    def del_window(self):
+        s=self.wlist.selection()
+        if not s: return
+        del self.entries()[int(s[0])]; self.save_windows()
+
+    def toggle_auto(self):
+        e=self.sel_entry()
+        if e: e["auto"]=self.auto_var.get(); self.save_windows()
 
     def shot(self):
-        path=DATA/"game-window.bmp"; win.capture(self.game,path); os.startfile(path)
+        e=self.sel_entry(); hs=win.match(e) if e else []
+        if hs:
+            path=DATA/"window.bmp"; win.capture(hs[0],path); os.startfile(path); return
+        def cap(i):
+            path=DATA/"window.bmp"; win.capture(i["hwnd"],path); os.startfile(path)
+        self._window_picker(cap,"选择要截图的窗口")
 
     def open_selected(self):
         if not self.list.selection(): return
@@ -349,12 +428,19 @@ class Panel:
     def show(self):
         self.root.deiconify(); self.root.lift()
 
-    def _poll_game(self):
-        import pythoncom
+    def _poll_windows(self):
+        import pythoncom, windowreg
         pythoncom.CoInitialize()
+        applied=set()
         while True:
-            try: self._found=win.game(self.cfg["project"])
-            except Exception: self._found=0
+            try:
+                infos=win.all_windows()
+                applied &= {i["hwnd"] for i in infos}
+                for e,h in windowreg.due(self.cfg.get("windows",[]),infos,applied):
+                    if gui.IsIconic(h): continue
+                    win.move(h,position(e["layout"],win.workarea(h)))
+                    applied.add(h)
+            except Exception: pass
             time.sleep(1.0)
 
     def tick(self):
@@ -364,17 +450,13 @@ class Panel:
                 if act=="show": self.show()
                 elif act=="quit": self.root.destroy(); return
             if not self.results.empty(): messagebox.showinfo("AI工作台",self.results.get(),parent=self.root)
-            found=self._found
-            if found!=self.game:
-                self.game=found
-                if found: self.restore_game()
             for path in sorted(DATA.glob("notify-*.json")):
                 e=read(path.name)
                 if e: self.add_notice(e)
                 path.unlink()
             self.pending=[p for p in self.pending if p.poll() is None]
             if (DATA/"show").exists(): (DATA/"show").unlink(); self.show()
-            self.status.config(text="游戏运行中" if found else "等待游戏窗口")
+            self.status.config(text="已注册 %d 个窗口布局"%len(self.cfg.get("windows",[])))
         except Exception as e:
             with (DATA/"error.log").open("a",encoding="utf8") as f: f.write(traceback.format_exc()+"\n")
             self.status.config(text=str(e))

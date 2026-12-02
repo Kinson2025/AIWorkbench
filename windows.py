@@ -1,4 +1,4 @@
-import ctypes
+﻿import ctypes
 import os
 import functools
 import re
@@ -28,6 +28,7 @@ def terminal(saved=0):
         return saved
     candidates = [h for h in windows() if gui.GetClassName(h) == TERMINAL and not gui.IsIconic(h)]
     return next((h for h in candidates if gui.GetWindowText(h).startswith("OC |")), candidates[0] if len(candidates)==1 else 0)
+
 
 def terminals():
     return [h for h in windows() if gui.GetClassName(h) in {TERMINAL,"org.wezfurlong.wezterm"}]
@@ -71,7 +72,7 @@ def game(project):
 
 def capture(h, dest):
     """Capture client pixels of the selected HWND without including other apps."""
-    if not h or gui.IsIconic(h): raise ValueError("请先显示游戏窗口")
+    if not h or gui.IsIconic(h): raise ValueError("窗口不可见")
     _,_,w,height = gui.GetClientRect(h)
     src = gui.GetDC(h)
     dc = win32ui.CreateDCFromHandle(src)
@@ -82,7 +83,7 @@ def capture(h, dest):
     try:
         if not user.PrintWindow(h, mem.GetSafeHdc(), 3): raise ValueError("窗口截图失败")
         pixels = bmp.GetBitmapBits(True)
-        if len(set(pixels[::64])) < 2: raise ValueError("游戏未返回有效画面，请保持窗口可见后重试")
+        if len(set(pixels[::64])) < 2: raise ValueError("窗口未返回有效画面，请保持窗口可见后重试")
         bmp.SaveBitmapFile(mem, os.fspath(dest))
     finally:
         mem.SelectObject(old)
@@ -91,12 +92,37 @@ def capture(h, dest):
 
 def click_client(h, x, y):
     """Coordinates in pixels of the captured client, not the entire screen."""
-    if not h or gui.IsIconic(h): raise ValueError("游戏窗口不可见")
+    if not h or gui.IsIconic(h): raise ValueError("窗口不可见")
     _,_,width,height=gui.GetClientRect(h)
-    if not (0<=x<width and 0<=y<height): raise ValueError("点击位置不在当前游戏画面内")
+    if not (0<=x<width and 0<=y<height): raise ValueError("点击位置不在当前窗口画面内")
     point=gui.ClientToScreen(h,(x,y))
     at=gui.WindowFromPoint(point)
-    if at!=h and not gui.IsChild(h,at): raise ValueError("游戏被遮挡，请先显示游戏再试")
+    if at!=h and not gui.IsChild(h,at): raise ValueError("窗口被遮挡，请先显示窗口再试")
     win32api.SetCursorPos(point)
     win32api.mouse_event(con.MOUSEEVENTF_LEFTDOWN,0,0)
     win32api.mouse_event(con.MOUSEEVENTF_LEFTUP,0,0)
+
+
+def process_exe(pid):
+    k=ctypes.windll.kernel32
+    h=k.OpenProcess(0x1000,False,int(pid))
+    if not h: return ""
+    try:
+        buf=ctypes.create_unicode_buffer(1024); n=ctypes.c_ulong(1024)
+        return buf.value if k.QueryFullProcessImageNameW(h,0,buf,ctypes.byref(n)) else ""
+    finally:
+        k.CloseHandle(h)
+
+
+def info(h):
+    pid=win32process.GetWindowThreadProcessId(h)[1]
+    return {"hwnd":h,"exe":process_exe(pid),"cls":gui.GetClassName(h),"title":gui.GetWindowText(h)}
+
+
+def all_windows():
+    return [info(h) for h in windows()]
+
+
+def match(entry):
+    import windowreg
+    return [i["hwnd"] for i in all_windows() if windowreg.matches(entry,i)]
