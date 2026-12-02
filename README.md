@@ -15,6 +15,14 @@
 * WezTerm：通过该实例的 mux socket 和 `WEZTERM_PANE` 定位，验证标记后调用 `wezterm cli activate-pane`，支持标签与分栏。需让 `wezterm.exe` 在 PATH 中。如果自定义标题或 Windows 前台策略阻止窗口确认/置前，会提示，而不会新开一份对话。
 * 其他终端可接收事件，但没有精确回跳适配。旧版通知未记录终端实例，不能精确回跳；原客户端退出或 OpenCode 插件重载后，旧实例的通知也不猜测新的目标。
 
+## 便携 exe（另一台 Win10 x64，免 Python）
+
+在本机（有 Python+pywin32）运行 `powershell -File build_exe.ps1`，产物在 `dist\GameBench\`（GameBench.exe + _internal）。**把整个 `dist\GameBench` 文件夹拷到目标电脑**即可，目标无需 Python/.NET。
+
+目标电脑首次使用：`GameBench.exe --install`（注册通知协议、OpenCode 插件、Claude hooks、可选自启），之后双击 `GameBench.exe` 或加 `--tray` 静默启动。状态存于目标机 `%LOCALAPPDATA%\AI-GameWorkbench`。Godot 引擎/项目不在便携包内；如需用「启动…」跑 Godot，把引擎目录放到便携文件夹下 `godot-4.3\` 或右键改启动路径。
+
+注意：PyInstaller 无签名 exe 在部分 Win10 上可能触发 SmartScreen/杀软提示，选「仍要运行」或加白名单；onedir 比 onefile 更不易误报。
+
 ## 安装及验证
 
 使用 Python 3.12（含 tkinter）、pywin32、Windows PowerShell，运行 `python workbench.py --install` 配置当前用户的通知协议、OpenCode 插件和 Claude hooks。状态继续保存在 `%LOCALAPPDATA%\AI-GameWorkbench`，原配置和历史沿用。已开的 OpenCode 可 `/reload`；已开的 Claude 需重新进入以执行 SessionStart。Claude 的错误通知对应 `StopFailure`，提问对应 AskUserQuestion 或 MCP Elicitation，普通空闲不算提问。
