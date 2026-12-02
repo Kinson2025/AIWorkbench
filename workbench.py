@@ -137,8 +137,8 @@ class Panel:
         self.login=tk.BooleanVar(value=self.saved_login)
         ttk.Checkbutton(settings_page,text="开机自启（登录后隐藏到托盘）",variable=self.login,command=self.changed).pack(anchor="w")
         layout=ttk.LabelFrame(frame,text="终端窗口布局",padding=6);layout.pack(fill="x")
-        self.button(layout,"全部归位",self.restore)
-        self.button(layout,"手动设置布局…",self.manual_layout)
+        self.button(layout,"应用布局",self.restore)
+        self.button(layout,"设置布局",self.manual_layout)
         self.manual_bar=ttk.Frame(frame,padding=6);self.manual_bar.pack(fill="x");self.manual_bar.pack_forget()
         self.manual_label=ttk.Label(self.manual_bar,wraplength=470);self.manual_label.pack(side="left",fill="x",expand=True)
         ttk.Button(self.manual_bar,text="确认",command=lambda:self.guard(self.confirm_manual)).pack(side="right")
@@ -236,7 +236,11 @@ class Panel:
         h=getattr(self,"_manual",0)
         if not h or not gui.IsWindow(h) or gui.IsIconic(h):
             raise ValueError("所选终端已关闭或最小化，请重新选择。")
-        self.draft["terminal_layout"]=normalized(gui.GetWindowRect(h),win.workarea(h))
+        rect=normalized(gui.GetWindowRect(h),win.workarea(h))
+        # Layout is an immediate action (like delete-history): persist now so
+        # 应用布局 works without needing the bottom 应用/确定.
+        self.cfg["terminal_layout"]=rect; self.draft["terminal_layout"]=rect
+        save("settings.json",self.cfg)
         self.changed();self.cancel_manual()
 
     def cancel_manual(self):
