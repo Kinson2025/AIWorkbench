@@ -1,0 +1,22 @@
+# AI工作台（Windows 11 / Python）
+
+双击 `Start.cmd`。三个属性页共用底部按钮：**确定**保存后收进托盘，**应用**保存并留在窗口，**取消**或 **×** 撤销未应用设置并隐藏。托盘左键打开，右键菜单退出。删除历史、归位窗口、启动游戏等即时操作不受取消影响。
+
+* **终端**：OpenCode / Claude Code 的独立通知开关；四类通知分别为本轮完成、待授权、待回答、出错停止。关闭某个来源只静音且不弹窗，仍记录历史。历史表区分时间、来源、状态、终端和会话，可以多选删除、清空或双击回到原会话。重试和子任务完成不新增记录。
+* **全部归位到右下角**移动本机 Windows Terminal、WezTerm 的所有标准窗口（包括普通 shell），不会关闭标签。按各自所在显示器的工作区比例定位。选择参考终端的当前大小，再「应用」，以后用该宽高比例归位；不保存窗口身份。
+* **项目**：选择 Godot 项目、启动游戏、截取游戏客户区、恢复或记住游戏布局。切换项目先点应用。`python workbench.py --capture` 截图，`--click X Y` 按客户区像素点击。默认游戏和 Godot 4.3 延用原目录结构。
+* **设置**：开机自启是当前用户的登录启动项；应用后生效，登录时隐藏到托盘，不启动终端或游戏。
+
+## 会话定位
+
+工作台接收 OpenCode V2 TUI 插件和 Claude Code hooks 的结构化事件，不需要绑定窗口。新通知携带单独的跳转凭据。OpenCode 每个 TUI 有独立邮箱，先选择正确客户端里的会话，再定位外层标签。Claude 在 SessionStart 将唯一标记加入会话标题，保持该标记以便找回原标签。
+
+* Windows Terminal：使用 Windows UI Automation 按唯一标记选择原标签。需允许应用更新标签标题；每个 AI 客户端使用独立标签。
+* WezTerm：通过该实例的 mux socket 和 `WEZTERM_PANE` 定位，验证标记后调用 `wezterm cli activate-pane`，支持标签与分栏。需让 `wezterm.exe` 在 PATH 中。如果自定义标题或 Windows 前台策略阻止窗口确认/置前，会提示，而不会新开一份对话。
+* 其他终端可接收事件，但没有精确回跳适配。旧版通知未记录终端实例，不能精确回跳；原客户端退出或 OpenCode 插件重载后，旧实例的通知也不猜测新的目标。
+
+## 安装及验证
+
+使用 Python 3.12（含 tkinter）、pywin32、Windows PowerShell，运行 `python workbench.py --install` 配置当前用户的通知协议、OpenCode 插件和 Claude hooks。状态继续保存在 `%LOCALAPPDATA%\AI-GameWorkbench`，原配置和历史沿用。已开的 OpenCode 可 `/reload`；已开的 Claude 需重新进入以执行 SessionStart。Claude 的错误通知对应 `StopFailure`，提问对应 AskUserQuestion 或 MCP Elicitation，普通空闲不算提问。
+
+`python -m unittest discover` 测试策略、路由、布局；`python acceptance.py` 在临时数据目录验证面板应用/取消、历史删除、独立通知开关。
