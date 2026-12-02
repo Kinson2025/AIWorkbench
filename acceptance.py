@@ -14,7 +14,7 @@ def run():
         root.withdraw()
         try:
             panel=b.Panel(root)
-            assert [panel.tabs.tab(t,"text") for t in panel.tabs.tabs()]==["终端","项目","设置"]
+            assert [panel.tabs.tab(t,"text") for t in panel.tabs.tabs()]==["终端","工具","设置"]
             panel.switches["claude"].set(False); panel.changed()
             assert str(panel.apply_btn["state"])=="normal" and b.enabled(panel.cfg,"claude")
             panel.cancel()
