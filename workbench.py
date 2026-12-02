@@ -337,10 +337,11 @@ class Panel:
         rebuild()
         if allow_launch:
             def launch():
-                p=filedialog.askopenfilename(parent=dlg,filetypes=[("程序 / Godot 项目","*.exe *.godot"),("所有文件","*.*")])
+                p=filedialog.askopenfilename(parent=dlg,filetypes=[("所有文件","*.*")])
                 if not p: return
                 if p.lower().endswith(".godot"): subprocess.Popen([str(ENGINE),"--path",str(Path(p).parent)])
-                else: subprocess.Popen([p])
+                elif p.lower().endswith(".exe"): subprocess.Popen([p])
+                else: subprocess.Popen(["explorer.exe",p])
                 dlg.after(1200,rebuild)
             ttk.Button(dlg,text="启动…",command=launch).pack(pady=4)
         ttk.Button(dlg,text="取消",command=dlg.destroy).pack()
@@ -439,21 +440,26 @@ class Panel:
         e=self.sel_entry()
         if not e: raise ValueError("请先在列表选择一条窗口。")
         dlg=tk.Toplevel(self.root);dlg.title("修改启动路径");dlg.transient(self.root)
-        ttk.Label(dlg,text="完整启动命令（含参数）。Godot 需带 --path 项目目录。",wraplength=420).pack(padx=8,pady=6)
+        ttk.Label(dlg,text="完整启动命令（含参数）。选 exe 直接运行；选其它文件或文件夹按系统默认方式打开。",wraplength=420).pack(padx=8,pady=6)
         var=tk.StringVar(value=subprocess.list2cmdline(e.get("launch") or []))
         ent=ttk.Entry(dlg,textvariable=var,width=60);ent.pack(fill="x",padx=8)
-        def browse():
-            p=filedialog.askopenfilename(parent=dlg,filetypes=[("程序","*.exe"),("所有文件","*.*")])
-            if p:
-                argv=win.split_cmd(var.get()) or []
-                argv=[p]+argv[1:]
-                var.set(subprocess.list2cmdline(argv))
+        def set_target(p):
+            argv=win.split_cmd(var.get()) or []
+            argv=[p]+argv[1:] if p.lower().endswith(".exe") else ["explorer.exe",p]
+            var.set(subprocess.list2cmdline(argv))
+        def browse_file():
+            p=filedialog.askopenfilename(parent=dlg,filetypes=[("所有文件","*.*")])
+            if p: set_target(p)
+        def browse_dir():
+            p=filedialog.askdirectory(parent=dlg)
+            if p: set_target(p)
         def save_cmd():
             argv=win.split_cmd(var.get())
             if not argv: raise ValueError("启动命令为空。")
             e["launch"]=argv; self.save_windows(); dlg.destroy()
         row=ttk.Frame(dlg);row.pack(pady=6)
-        ttk.Button(row,text="浏览 exe…",command=browse).pack(side="left",padx=4)
+        ttk.Button(row,text="浏览文件…",command=browse_file).pack(side="left",padx=4)
+        ttk.Button(row,text="浏览文件夹…",command=browse_dir).pack(side="left",padx=4)
         ttk.Button(row,text="保存",command=lambda:self.guard(save_cmd)).pack(side="left",padx=4)
         ttk.Button(row,text="取消",command=dlg.destroy).pack(side="left",padx=4)
         dlg.update_idletasks()
