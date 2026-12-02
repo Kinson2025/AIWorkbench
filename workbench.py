@@ -561,12 +561,12 @@ def main():
             ticket=str(uuid.UUID(sys.argv[2].split("/",1)[1]));focus(read("route-"+ticket+".json"))
         else: raise ValueError("旧通知没有记录来源终端，无法准确定位。")
         return
-    if sys.argv[1]=="--capture":
+    if len(sys.argv)>1 and sys.argv[1]=="--capture":
         sub=sys.argv[2] if len(sys.argv)>2 else ""
         hs=win.by_title(sub) if sub else []
         if not hs: raise ValueError("用法：--capture <窗口标题关键字>")
         dst=DATA/"window.bmp"; win.capture(hs[0],dst); print(dst); return
-    if sys.argv[1]=="--click" and len(sys.argv)>=4:
+    if len(sys.argv)>=4 and sys.argv[1]=="--click":
         sub=sys.argv[4] if len(sys.argv)>4 else ""
         hs=win.by_title(sub) if sub else []
         if not hs: raise ValueError("用法：--click X Y <窗口标题关键字>")
