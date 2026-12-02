@@ -4,15 +4,15 @@ from windowreg import matches, due
 
 class Reg(unittest.TestCase):
     def test_match_exe_cls_title(self):
-        e = {"exe": r"C:\a.exe", "cls": "Engine", "title": "Chess"}
-        self.assertTrue(matches(e, {"exe": r"c:\A.EXE", "cls": "Engine", "title": "Chess (DEBUG)"}))
+        e = {"exe": r"C:\a.exe", "cls": "AppFrame", "title": "Chess"}
+        self.assertTrue(matches(e, {"exe": r"c:\A.EXE", "cls": "AppFrame", "title": "Chess (DEBUG)"}))
         self.assertFalse(matches(e, {"exe": r"c:\a.exe", "cls": "Other", "title": "Chess"}))
-        self.assertFalse(matches(e, {"exe": r"c:\a.exe", "cls": "Engine", "title": "Other"}))
+        self.assertFalse(matches(e, {"exe": r"c:\a.exe", "cls": "AppFrame", "title": "Other"}))
         self.assertFalse(matches({}, {"exe": "x", "cls": "y", "title": "z"}))
 
     def test_title_optional(self):
-        e = {"exe": r"C:\a.exe", "cls": "Engine", "title": ""}
-        self.assertTrue(matches(e, {"exe": r"c:\a.exe", "cls": "Engine", "title": "anything"}))
+        e = {"exe": r"C:\a.exe", "cls": "AppFrame", "title": ""}
+        self.assertTrue(matches(e, {"exe": r"c:\a.exe", "cls": "AppFrame", "title": "anything"}))
 
     def test_due_once_and_auto_off(self):
         e = {"id": 1, "exe": "a", "cls": "E", "title": "", "layout": [.5, 0, 1, .5], "auto": True}

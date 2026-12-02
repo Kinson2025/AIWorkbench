@@ -1,8 +1,5 @@
 ﻿import ctypes
 import os
-import functools
-import re
-from pathlib import Path
 import win32api
 import win32con as con
 import win32gui as gui
@@ -44,30 +41,6 @@ def move(h, rect):
         gui.ShowWindow(h, con.SW_RESTORE)
     x,y,r,b = rect
     gui.SetWindowPos(h, 0, x,y,r-x,b-y, con.SWP_NOACTIVATE | con.SWP_NOZORDER)
-
-
-@functools.lru_cache(maxsize=64)
-def _project_arg(pid, hwnd):
-    # The 4.3 player registers its top-level window as "Engine", not "Godot".
-    import win32com.client
-    processes = win32com.client.GetObject("winmgmts:").ExecQuery(
-        f"SELECT CommandLine FROM Win32_Process WHERE ProcessId={int(pid)}")
-    for process in processes:
-        m = re.search(r'(?:^|\s)"?--path"?\s+(?:"([^"]+)"|(\S+))', process.CommandLine or "")
-        if m: return Path(m[1] or m[2]).resolve()
-    return None
-
-
-def game(project):
-    file = Path(project)
-    if not file.is_file(): return 0
-    name = re.search(r'^config/name="(.+)"', file.read_text(encoding="utf-8-sig"), re.M)
-    if not name: return 0
-    for h in windows():
-        if gui.GetWindowText(h) not in {name[1], name[1]+" (DEBUG)"}: continue
-        if gui.GetClassName(h) == "Engine" and _project_arg(win32process.GetWindowThreadProcessId(h)[1],h)==file.parent.resolve():
-            return h
-    return 0
 
 
 def capture(h, dest):
@@ -142,19 +115,5 @@ def match(entry):
     return [i["hwnd"] for i in all_windows() if windowreg.matches(entry,i)]
 
 
-def find_project(name, roots):
-    """Locate a Godot project dir whose config/name equals name, near given roots."""
-    for root in roots:
-        root=Path(root)
-        if not root.is_dir(): continue
-        stack=[(root,0)]
-        while stack:
-            d,depth=stack.pop()
-            pp=d/"project.godot"
-            if pp.is_file():
-                m=re.search(r'^config/name="(.+)"', pp.read_text(encoding="utf-8-sig",errors="ignore"), re.M)
-                if m and m[1]==name: return d
-            if depth<2:
-                try: stack.extend((c,depth+1) for c in d.iterdir() if c.is_dir())
-                except OSError: pass
-    return None
+def by_title(sub):
+    return [h for h in windows() if sub in gui.GetWindowText(h)]

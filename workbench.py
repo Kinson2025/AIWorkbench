@@ -29,9 +29,6 @@ FROZEN = getattr(sys,"frozen",False)
 BASE = Path(sys.executable).resolve().parent if FROZEN else ROOT
 DATA = Path(os.environ["LOCALAPPDATA"]) / "AI-GameWorkbench"
 DATA.mkdir(exist_ok=True)
-PROJECT = (BASE/"Xiangqi/project.godot") if FROZEN else (ROOT.parent/"Xiangqi/project.godot")
-ENGINE = (BASE/"godot-4.3/Godot_v4.3-stable_win64.exe") if FROZEN else (ROOT.parent.parent/"Games/godot-4.3/Godot_v4.3-stable_win64.exe")
-SCAN_ROOTS = [BASE, BASE.parent/"Games"] if FROZEN else [ROOT.parent, ROOT.parent.parent/"Games"]
 PLUGIN = Path(os.getenv("XDG_CONFIG_HOME", Path.home()/".config"))/"opencode/plugins/gamebench/tui.ts"
 
 
@@ -58,7 +55,7 @@ def settings():
         box = normalized(gui.GetWindowRect(f), area)
         if .3 < box[0] < .85 and -.05 < box[1] < .25 and box[3]<.8:
             high=box; break
-    return dict(terminal=h, low=low, high=high, project=str(PROJECT), sound=True)
+    return dict(terminal=h, low=low, high=high, sound=True)
 
 
 def install():
@@ -113,33 +110,13 @@ class Panel:
         self.results=queue.SimpleQueue(); self.tray_q=queue.Queue()
         self.draft=deepcopy(self.cfg); self.saved_login=starts_at_login()
         if "windows" not in self.cfg:
-            seed=[]
-            g=win.game(self.cfg.get("project",""))
-            if g:
-                i=win.info(g)
-                seed=[dict(id=uuid.uuid4().hex,name=i["title"],exe=i["exe"],cls=i["cls"],
-                           title=i["title"],layout=self.cfg.get("high"),auto=True,
-                           launch=self._default_launch(i))]
-            self.cfg["windows"]=seed; self.draft["windows"]=deepcopy(seed)
+            self.cfg["windows"]=[]; self.draft["windows"]=[]
             save("settings.json",self.cfg)
         changed=False
         for e in self.cfg.get("windows",[]):
-            lay=e.get("launch") or []
-            need=(not lay) or (e.get("cls")=="Engine" and "--path" not in lay)
-            if not need: continue
-            hs=win.match(e)
-            if hs:
-                e["launch"]=self._default_launch(win.info(hs[0]))
-            elif e.get("cls")=="Engine":
-                base=(e.get("title") or "").split(" (")[0]
-                proj=win.find_project(base,SCAN_ROOTS)
-                if proj:
-                    e["proj"]=str(proj); e["launch"]=[e["exe"],"--path",str(proj)]
-                else:
-                    e["launch"]=[e["exe"]] if e.get("exe") else []
-            else:
+            if not e.get("launch"):
                 e["launch"]=[e["exe"]] if e.get("exe") else []
-            changed=True
+                changed=True
         if changed:
             self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
@@ -342,8 +319,7 @@ class Panel:
             def launch():
                 p=filedialog.askopenfilename(parent=dlg,filetypes=[("所有文件","*.*")])
                 if not p: return
-                if p.lower().endswith(".godot"): subprocess.Popen([str(ENGINE),"--path",str(Path(p).parent)])
-                elif p.lower().endswith(".exe"): subprocess.Popen([p])
+                if p.lower().endswith(".exe"): subprocess.Popen([p])
                 else: subprocess.Popen(["explorer.exe",os.path.normpath(p)])
                 dlg.after(1200,rebuild)
             ttk.Button(dlg,text="启动…",command=launch).pack(pady=4)
@@ -357,7 +333,7 @@ class Panel:
     def add_window(self):
         def create(i):
             e=dict(id=uuid.uuid4().hex,name=i["title"] or i["cls"],exe=i["exe"],cls=i["cls"],
-                   title=i["title"],layout=None,auto=True,launch=self._default_launch(i))
+                   title=i["title"],layout=None,auto=True,launch=[i["exe"]] if i.get("exe") else [])
             self.entries().append(e); self.save_windows()
             self.wlist.selection_set(str(len(self.entries())-1)); self.on_wselect()
         self._window_picker(create,"新增窗口",allow_launch=True)
@@ -398,12 +374,6 @@ class Panel:
     def toggle_auto(self):
         e=self.sel_entry()
         if e: e["auto"]=self.auto_var.get(); self.save_windows()
-
-    def _default_launch(self,i):
-        if i.get("cls")=="Engine":
-            proj=win._project_arg(i.get("pid",0),i["hwnd"])
-            if proj: return [i["exe"],"--path",str(proj)]
-        return [i["exe"]] if i.get("exe") else []
 
     def on_wdouble(self,ev):
         row=self.wlist.identify_row(ev.y)
@@ -591,10 +561,16 @@ def main():
             ticket=str(uuid.UUID(sys.argv[2].split("/",1)[1]));focus(read("route-"+ticket+".json"))
         else: raise ValueError("旧通知没有记录来源终端，无法准确定位。")
         return
-    if sys.argv[1:]==["--capture"]:
-        dst=DATA/"game-window.bmp"; win.capture(win.game(settings()["project"]),dst); print(dst); return
-    if len(sys.argv)==4 and sys.argv[1]=="--click":
-        win.click_client(win.game(settings()["project"]),int(sys.argv[2]),int(sys.argv[3])); return
+    if sys.argv[1]=="--capture":
+        sub=sys.argv[2] if len(sys.argv)>2 else ""
+        hs=win.by_title(sub) if sub else []
+        if not hs: raise ValueError("用法：--capture <窗口标题关键字>")
+        dst=DATA/"window.bmp"; win.capture(hs[0],dst); print(dst); return
+    if sys.argv[1]=="--click" and len(sys.argv)>=4:
+        sub=sys.argv[4] if len(sys.argv)>4 else ""
+        hs=win.by_title(sub) if sub else []
+        if not hs: raise ValueError("用法：--click X Y <窗口标题关键字>")
+        win.click_client(hs[0],int(sys.argv[2]),int(sys.argv[3])); return
     mutex=win32event.CreateMutex(None,False,"Local\\AI.GameWorkbench.Panel")
     if win32api.GetLastError()==183:
         if "--tray" not in sys.argv: (DATA/"show").touch()
