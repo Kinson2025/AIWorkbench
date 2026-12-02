@@ -341,7 +341,7 @@ class Panel:
                 if not p: return
                 if p.lower().endswith(".godot"): subprocess.Popen([str(ENGINE),"--path",str(Path(p).parent)])
                 elif p.lower().endswith(".exe"): subprocess.Popen([p])
-                else: subprocess.Popen(["explorer.exe",p])
+                else: subprocess.Popen(["explorer.exe",os.path.normpath(p)])
                 dlg.after(1200,rebuild)
             ttk.Button(dlg,text="启动…",command=launch).pack(pady=4)
         ttk.Button(dlg,text="取消",command=dlg.destroy).pack()
@@ -434,6 +434,8 @@ class Panel:
             gui.SetForegroundWindow(h); return
         argv=e.get("launch") or []
         if not argv: raise ValueError("该条目没有启动路径，请右键「修改启动路径」。")
+        if Path(argv[0]).name.lower()=="explorer.exe" and len(argv)>1:
+            argv=[argv[0],os.path.normpath(argv[1])]+argv[2:]
         subprocess.Popen(argv)
 
     def edit_launch(self):
@@ -444,6 +446,7 @@ class Panel:
         var=tk.StringVar(value=subprocess.list2cmdline(e.get("launch") or []))
         ent=ttk.Entry(dlg,textvariable=var,width=60);ent.pack(fill="x",padx=8)
         def set_target(p):
+            p=os.path.normpath(p)
             argv=win.split_cmd(var.get()) or []
             argv=[p]+argv[1:] if p.lower().endswith(".exe") else ["explorer.exe",p]
             var.set(subprocess.list2cmdline(argv))
