@@ -230,6 +230,11 @@ class Panel:
                 self.manual_bar.pack(fill="x",before=self.list.master)
             ttk.Button(dlg,text=gui.GetWindowText(h),command=pick).pack(fill="x",padx=8,pady=3)
         ttk.Button(dlg,text="取消",command=dlg.destroy).pack()
+        dlg.update_idletasks()
+        w,h=dlg.winfo_reqwidth(),dlg.winfo_reqheight()
+        x=self.root.winfo_rootx()+(self.root.winfo_width()-w)//2
+        y=self.root.winfo_rooty()+(self.root.winfo_height()-h)//2
+        dlg.geometry("+%d+%d"%(max(0,x),max(0,y)))
         dlg.grab_set()
 
     def confirm_manual(self):
