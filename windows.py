@@ -116,7 +116,21 @@ def process_exe(pid):
 
 def info(h):
     pid=win32process.GetWindowThreadProcessId(h)[1]
-    return {"hwnd":h,"exe":process_exe(pid),"cls":gui.GetClassName(h),"title":gui.GetWindowText(h)}
+    return {"hwnd":h,"pid":pid,"exe":process_exe(pid),"cls":gui.GetClassName(h),"title":gui.GetWindowText(h)}
+
+
+def split_cmd(cmd):
+    """Windows-aware argv split (CommandLineToArgvW), returns list or []."""
+    shell32=ctypes.windll.shell32
+    shell32.CommandLineToArgvW.restype=ctypes.POINTER(ctypes.c_wchar_p)
+    shell32.CommandLineToArgvW.argtypes=[ctypes.c_wchar_p,ctypes.POINTER(ctypes.c_int)]
+    n=ctypes.c_int(0)
+    arr=shell32.CommandLineToArgvW(cmd,ctypes.byref(n))
+    if not arr: return []
+    try:
+        return [arr[i] for i in range(n.value)]
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.cast(arr,ctypes.c_void_p))
 
 
 def all_windows():
@@ -126,3 +140,21 @@ def all_windows():
 def match(entry):
     import windowreg
     return [i["hwnd"] for i in all_windows() if windowreg.matches(entry,i)]
+
+
+def find_project(name, roots):
+    """Locate a Godot project dir whose config/name equals name, near given roots."""
+    for root in roots:
+        root=Path(root)
+        if not root.is_dir(): continue
+        stack=[(root,0)]
+        while stack:
+            d,depth=stack.pop()
+            pp=d/"project.godot"
+            if pp.is_file():
+                m=re.search(r'^config/name="(.+)"', pp.read_text(encoding="utf-8-sig",errors="ignore"), re.M)
+                if m and m[1]==name: return d
+            if depth<2:
+                try: stack.extend((c,depth+1) for c in d.iterdir() if c.is_dir())
+                except OSError: pass
+    return None
