@@ -25,10 +25,13 @@ from integrations import install_hooks, starts_at_login, set_autostart
 from notifications import SOURCES, KINDS, eligible, enabled
 
 ROOT = Path(__file__).resolve().parent
+FROZEN = getattr(sys,"frozen",False)
+BASE = Path(sys.executable).resolve().parent if FROZEN else ROOT
 DATA = Path(os.environ["LOCALAPPDATA"]) / "AI-GameWorkbench"
 DATA.mkdir(exist_ok=True)
-PROJECT = ROOT.parent / "Xiangqi/project.godot"
-ENGINE = ROOT.parent.parent / "Games/godot-4.3/Godot_v4.3-stable_win64.exe"
+PROJECT = (BASE/"Xiangqi/project.godot") if FROZEN else (ROOT.parent/"Xiangqi/project.godot")
+ENGINE = (BASE/"godot-4.3/Godot_v4.3-stable_win64.exe") if FROZEN else (ROOT.parent.parent/"Games/godot-4.3/Godot_v4.3-stable_win64.exe")
+SCAN_ROOTS = [BASE, BASE.parent/"Games"] if FROZEN else [ROOT.parent, ROOT.parent.parent/"Games"]
 PLUGIN = Path(os.getenv("XDG_CONFIG_HOME", Path.home()/".config"))/"opencode/plugins/gamebench/tui.ts"
 
 
@@ -61,7 +64,7 @@ def settings():
 def install():
     # Native toast activation is scoped to HKCU; never touch system-wide handlers.
     pythonw = Path(sys.executable).with_name("pythonw.exe")
-    command = f'"{pythonw}" "{Path(__file__).resolve()}" --open "%1"'
+    command = f'"{sys.executable}" --open "%1"' if FROZEN else f'"{pythonw}" "{Path(__file__).resolve()}" --open "%1"'
     for key, values in {
         r"Software\Classes\gamebench":{"":"URL:AI Game Workbench","URL Protocol":""},
         r"Software\Classes\gamebench\shell\open\command":{"":command},
@@ -129,7 +132,7 @@ class Panel:
                 e["launch"]=self._default_launch(win.info(hs[0]))
             elif e.get("cls")=="Engine":
                 base=(e.get("title") or "").split(" (")[0]
-                proj=win.find_project(base,[ROOT.parent,ROOT.parent.parent/"Games"])
+                proj=win.find_project(base,SCAN_ROOTS)
                 if proj:
                     e["proj"]=str(proj); e["launch"]=[e["exe"],"--path",str(proj)]
                 else:
@@ -580,6 +583,8 @@ class Panel:
 
 
 def main():
+    if sys.argv[1:]==["--claude-hook"]:
+        import claude_hook; claude_hook.main(); return
     if sys.argv[1:]==["--install"]: install(); return
     if len(sys.argv)==3 and sys.argv[1]=="--open":
         if sys.argv[2].startswith("gamebench:notice/"):

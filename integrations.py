@@ -7,8 +7,21 @@ import sys
 import winreg
 
 ROOT=Path(__file__).resolve().parent
+FROZEN=getattr(sys,"frozen",False)
 RUN_KEY=r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME="Local.AIGameWorkbench"
+
+
+def self_cmd(*extra):
+    """Command line that re-invokes this app (exe when frozen, pythonw otherwise)."""
+    if FROZEN: return [sys.executable,*extra]
+    return [str(Path(sys.executable).with_name("pythonw.exe")),str(ROOT/"workbench.py"),*extra]
+
+
+def hook_cmd():
+    if FROZEN: return {"type":"command","command":sys.executable,"args":["--claude-hook"],"timeout":5}
+    return {"type":"command","command":str(Path(sys.executable).with_name("python.exe")),
+            "args":[str(ROOT/"claude_hook.py")],"timeout":5}
 
 
 def starts_at_login():
@@ -21,7 +34,7 @@ def starts_at_login():
 def set_autostart(value):
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER,RUN_KEY) as key:
         if value:
-            cmd=subprocess.list2cmdline([str(Path(sys.executable).with_name("pythonw.exe")),str(ROOT/"workbench.py"),"--tray"])
+            cmd=subprocess.list2cmdline(self_cmd("--tray"))
             winreg.SetValueEx(key,RUN_NAME,0,winreg.REG_SZ,cmd)
         else:
             try: winreg.DeleteValue(key,RUN_NAME)
@@ -33,8 +46,7 @@ def install_hooks():
     settings.parent.mkdir(parents=True,exist_ok=True)
     obj=json.loads(settings.read_text(encoding="utf-8-sig")) if settings.exists() else {}
     groups=obj.setdefault("hooks",{})
-    hook={"type":"command","command":str(Path(sys.executable).with_name("python.exe")),
-          "args":[str(ROOT/"claude_hook.py")],"timeout":5}
+    hook=hook_cmd()
     changed=False
     for event,matcher in [("SessionStart","startup|resume|fork|clear"),("Stop",None),("StopFailure",None),
                            ("PreToolUse","AskUserQuestion"),("PermissionRequest",None),("Elicitation",None)]:
