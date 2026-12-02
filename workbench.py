@@ -115,9 +115,30 @@ class Panel:
             if g:
                 i=win.info(g)
                 seed=[dict(id=uuid.uuid4().hex,name=i["title"],exe=i["exe"],cls=i["cls"],
-                           title=i["title"],layout=self.cfg.get("high"),auto=True)]
+                           title=i["title"],layout=self.cfg.get("high"),auto=True,
+                           launch=self._default_launch(i))]
             self.cfg["windows"]=seed; self.draft["windows"]=deepcopy(seed)
             save("settings.json",self.cfg)
+        changed=False
+        for e in self.cfg.get("windows",[]):
+            lay=e.get("launch") or []
+            need=(not lay) or (e.get("cls")=="Engine" and "--path" not in lay)
+            if not need: continue
+            hs=win.match(e)
+            if hs:
+                e["launch"]=self._default_launch(win.info(hs[0]))
+            elif e.get("cls")=="Engine":
+                base=(e.get("title") or "").split(" (")[0]
+                proj=win.find_project(base,[ROOT.parent,ROOT.parent.parent/"Games"])
+                if proj:
+                    e["proj"]=str(proj); e["launch"]=[e["exe"],"--path",str(proj)]
+                else:
+                    e["launch"]=[e["exe"]] if e.get("exe") else []
+            else:
+                e["launch"]=[e["exe"]] if e.get("exe") else []
+            changed=True
+        if changed:
+            self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
         root.title("AI工作台"); root.geometry("740x570+50+80");root.minsize(590,460)
         root.protocol("WM_DELETE_WINDOW",self.cancel)
@@ -139,6 +160,8 @@ class Panel:
             self.wlist.heading(key,text=label);self.wlist.column(key,width=width,minwidth=40,stretch=key=="match")
         self.wlist.pack(fill="both",expand=True)
         self.wlist.bind("<<TreeviewSelect>>",self.on_wselect)
+        self.wlist.bind("<Double-Button-1>",self.on_wdouble)
+        self.wlist.bind("<Button-3>",self.on_wright)
         wb=ttk.Frame(wl);wb.pack(anchor="w",pady=4)
         self.button(wb,"新增",self.add_window)
         self.button(wb,"设置布局",self.set_layout)
@@ -330,7 +353,7 @@ class Panel:
     def add_window(self):
         def create(i):
             e=dict(id=uuid.uuid4().hex,name=i["title"] or i["cls"],exe=i["exe"],cls=i["cls"],
-                   title=i["title"],layout=None,auto=True)
+                   title=i["title"],layout=None,auto=True,launch=self._default_launch(i))
             self.entries().append(e); self.save_windows()
             self.wlist.selection_set(str(len(self.entries())-1)); self.on_wselect()
         self._window_picker(create,"新增窗口",allow_launch=True)
@@ -371,6 +394,73 @@ class Panel:
     def toggle_auto(self):
         e=self.sel_entry()
         if e: e["auto"]=self.auto_var.get(); self.save_windows()
+
+    def _default_launch(self,i):
+        if i.get("cls")=="Engine":
+            proj=win._project_arg(i.get("pid",0),i["hwnd"])
+            if proj: return [i["exe"],"--path",str(proj)]
+        return [i["exe"]] if i.get("exe") else []
+
+    def on_wdouble(self,ev):
+        row=self.wlist.identify_row(ev.y)
+        if row: self.wlist.selection_set(row)
+        self.guard(self.launch_entry)
+
+    def on_wright(self,ev):
+        row=self.wlist.identify_row(ev.y)
+        if not row: return
+        self.wlist.selection_set(row); self.on_wselect()
+        menu=gui.CreatePopupMenu()
+        try:
+            gui.AppendMenu(menu,wc.MF_STRING,1,"启动 / 显示")
+            gui.AppendMenu(menu,wc.MF_STRING,2,"修改启动路径…")
+            gui.AppendMenu(menu,wc.MF_STRING,3,"删除")
+            x,y=gui.GetCursorPos()
+            act=gui.TrackPopupMenu(menu,wc.TPM_RIGHTBUTTON|wc.TPM_RETURNCMD,x,y,0,self.root.winfo_id(),None)
+        finally:
+            gui.DestroyMenu(menu)
+        if act==1: self.guard(self.launch_entry)
+        elif act==2: self.guard(self.edit_launch)
+        elif act==3: self.guard(self.del_window)
+
+    def launch_entry(self):
+        e=self.sel_entry()
+        if not e: raise ValueError("请先在列表选择一条窗口。")
+        hs=win.match(e)
+        if hs:
+            h=hs[0]
+            if gui.IsIconic(h): gui.ShowWindow(h,wc.SW_RESTORE)
+            gui.SetForegroundWindow(h); return
+        argv=e.get("launch") or []
+        if not argv: raise ValueError("该条目没有启动路径，请右键「修改启动路径」。")
+        subprocess.Popen(argv)
+
+    def edit_launch(self):
+        e=self.sel_entry()
+        if not e: raise ValueError("请先在列表选择一条窗口。")
+        dlg=tk.Toplevel(self.root);dlg.title("修改启动路径");dlg.transient(self.root)
+        ttk.Label(dlg,text="完整启动命令（含参数）。Godot 需带 --path 项目目录。",wraplength=420).pack(padx=8,pady=6)
+        var=tk.StringVar(value=subprocess.list2cmdline(e.get("launch") or []))
+        ent=ttk.Entry(dlg,textvariable=var,width=60);ent.pack(fill="x",padx=8)
+        def browse():
+            p=filedialog.askopenfilename(parent=dlg,filetypes=[("程序","*.exe"),("所有文件","*.*")])
+            if p:
+                argv=win.split_cmd(var.get()) or []
+                argv=[p]+argv[1:]
+                var.set(subprocess.list2cmdline(argv))
+        def save_cmd():
+            argv=win.split_cmd(var.get())
+            if not argv: raise ValueError("启动命令为空。")
+            e["launch"]=argv; self.save_windows(); dlg.destroy()
+        row=ttk.Frame(dlg);row.pack(pady=6)
+        ttk.Button(row,text="浏览 exe…",command=browse).pack(side="left",padx=4)
+        ttk.Button(row,text="保存",command=lambda:self.guard(save_cmd)).pack(side="left",padx=4)
+        ttk.Button(row,text="取消",command=dlg.destroy).pack(side="left",padx=4)
+        dlg.update_idletasks()
+        w,h=dlg.winfo_reqwidth(),dlg.winfo_reqheight()
+        x=self.root.winfo_rootx()+(self.root.winfo_width()-w)//2
+        y=self.root.winfo_rooty()+(self.root.winfo_height()-h)//2
+        dlg.geometry("+%d+%d"%(max(0,x),max(0,y))); dlg.grab_set()
 
     def shot(self):
         e=self.sel_entry(); hs=win.match(e) if e else []
