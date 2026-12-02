@@ -127,7 +127,11 @@ class Panel:
         self.button(a,"选择项目",self.pick); self.button(a,"启动 / 显示游戏",self.launch)
         self.button(a,"截取游戏窗口",self.shot)
         gl=ttk.LabelFrame(project,text="游戏窗口布局",padding=10);gl.pack(fill="x",pady=10)
-        self.button(gl,"恢复游戏布局",self.restore_game); self.button(gl,"使用当前游戏布局",self.record)
+        self.button(gl,"应用布局",self.restore_game); self.button(gl,"设置布局",self.manual_game)
+        self.game_bar=ttk.Frame(project,padding=6);self.game_bar.pack(fill="x");self.game_bar.pack_forget()
+        self.game_label=ttk.Label(self.game_bar,wraplength=470);self.game_label.pack(side="left",fill="x",expand=True)
+        ttk.Button(self.game_bar,text="确认",command=lambda:self.guard(self.confirm_game)).pack(side="right")
+        ttk.Button(self.game_bar,text="取消",command=self.cancel_game).pack(side="right",padx=4)
         group=ttk.LabelFrame(frame,text="通知"); group.pack(fill="x",pady=8)
         self.switches={}
         for i,(source,name) in enumerate(SOURCES.items()):
@@ -257,9 +261,22 @@ class Panel:
     def restore_game(self):
         if self.game: win.move(self.game,position(self.cfg["high"],win.workarea(self.game)))
 
-    def record(self):
-        if not self.game or gui.IsIconic(self.game): raise ValueError("请先显示游戏窗口。")
-        self.draft["high"]=normalized(gui.GetWindowRect(self.game),win.workarea(self.game));self.changed()
+    def manual_game(self):
+        if not self.game or not gui.IsWindow(self.game) or gui.IsIconic(self.game):
+            raise ValueError("请先启动并显示游戏窗口。")
+        self.game_label.config(text="把游戏窗口拖到想要的位置，然后点「确认」。")
+        self.game_bar.pack(fill="x",before=self.status)
+
+    def confirm_game(self):
+        if not self.game or not gui.IsWindow(self.game) or gui.IsIconic(self.game):
+            raise ValueError("游戏窗口已关闭或最小化，请重新设置。")
+        rect=normalized(gui.GetWindowRect(self.game),win.workarea(self.game))
+        self.cfg["high"]=rect; self.draft["high"]=rect
+        save("settings.json",self.cfg)
+        self.changed();self.cancel_game()
+
+    def cancel_game(self):
+        self.game_bar.pack_forget()
 
     def launch(self):
         if self.cfg["project"]!=self.draft["project"]: raise ValueError("请先应用新的项目选择。")
