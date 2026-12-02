@@ -129,8 +129,8 @@ class Panel:
         ttk.Button(footer,text="确定",command=lambda:self.guard(self.ok)).pack(side="right")
         self.tabs=ttk.Notebook(outer);self.tabs.pack(fill="both",expand=True)
         frame,project,settings_page=[ttk.Frame(self.tabs,padding=12) for _ in range(3)]
-        for page,name in zip((frame,project,settings_page),("终端","项目","设置")): self.tabs.add(page,text=name)
-        pg=ttk.LabelFrame(project,text="项目",padding=10);pg.pack(fill="x")
+        for page,name in zip((frame,project,settings_page),("终端","工具","设置")): self.tabs.add(page,text=name)
+        pg=ttk.LabelFrame(project,text="工具",padding=10);pg.pack(fill="x")
         a=ttk.Frame(pg); a.pack(anchor="w")
         self.button(a,"截取窗口",self.shot)
         wl=ttk.LabelFrame(project,text="窗口布局",padding=10);wl.pack(fill="both",expand=True,pady=10)
@@ -272,7 +272,7 @@ class Panel:
     def restore(self):
         for h in win.terminals(): win.move(h,terminal_rect(self.cfg,win.workarea(h)))
 
-    # ---- generic window registry (项目 page) ----
+    # ---- generic window registry (工具 page) ----
     def entries(self): return self.cfg.setdefault("windows",[])
 
     def refresh_wlist(self):
