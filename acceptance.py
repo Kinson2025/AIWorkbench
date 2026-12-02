@@ -9,7 +9,7 @@ import workbench as b
 def run():
     with TemporaryDirectory() as folder, patch.object(b,"DATA",Path(folder)), \
             patch.object(b,"notify") as toast, patch.object(b.Panel,"tray"), \
-            patch.object(b.Panel,"_poll_game"):
+            patch.object(b.Panel,"_poll_windows"):
         root=tk.Tk()
         root.withdraw()
         try:
