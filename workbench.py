@@ -161,6 +161,8 @@ class Panel:
         layout=ttk.LabelFrame(frame,text="终端窗口布局",padding=6);layout.pack(fill="x")
         self.button(layout,"设置布局",self.manual_layout)
         self.button(layout,"应用布局",self.restore)
+        self.term_auto=tk.BooleanVar(value=self.cfg.get("terminal_auto",True))
+        ttk.Checkbutton(layout,text="自动套用",variable=self.term_auto,command=self.toggle_term_auto).pack(side="left",padx=8)
         self.manual_bar=ttk.Frame(frame,padding=6);self.manual_bar.pack(fill="x");self.manual_bar.pack_forget()
         self.manual_label=ttk.Label(self.manual_bar,wraplength=470);self.manual_label.pack(side="left",fill="x",expand=True)
         ttk.Button(self.manual_bar,text="确认",command=lambda:self.guard(self.confirm_manual)).pack(side="right")
@@ -271,6 +273,11 @@ class Panel:
 
     def restore(self):
         for h in win.terminals(): win.move(h,terminal_rect(self.cfg,win.workarea(h)))
+
+    def toggle_term_auto(self):
+        self.cfg["terminal_auto"]=self.term_auto.get()
+        self.draft["terminal_auto"]=self.term_auto.get()
+        save("settings.json",self.cfg)
 
     # ---- generic window registry (工具 page) ----
     def entries(self): return self.cfg.setdefault("windows",[])
@@ -432,14 +439,24 @@ class Panel:
         import pythoncom, windowreg
         pythoncom.CoInitialize()
         applied=set()
+        # Terminals already open at startup are left alone; auto-apply targets
+        # windows that open afterwards (first appearance).
+        applied_term=set(win.terminals())
         while True:
             try:
                 infos=win.all_windows()
-                applied &= {i["hwnd"] for i in infos}
+                live={i["hwnd"] for i in infos}
+                applied &= live
                 for e,h in windowreg.due(self.cfg.get("windows",[]),infos,applied):
                     if gui.IsIconic(h): continue
                     win.move(h,position(e["layout"],win.workarea(h)))
                     applied.add(h)
+                applied_term &= live
+                if self.cfg.get("terminal_auto",True) and self.cfg.get("terminal_layout"):
+                    for h in win.terminals():
+                        if h in applied_term or gui.IsIconic(h): continue
+                        win.move(h,terminal_rect(self.cfg,win.workarea(h)))
+                        applied_term.add(h)
             except Exception: pass
             time.sleep(1.0)
 
