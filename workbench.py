@@ -20,7 +20,7 @@ import win32gui as gui
 import win32con as wc
 from core import normalized, position, session_link, notify_text
 import windows as win
-from routes import activate,bottom_right
+from routes import activate,terminal_rect
 from integrations import install_hooks, starts_at_login, set_autostart
 from notifications import SOURCES, KINDS, eligible, enabled
 
@@ -137,8 +137,12 @@ class Panel:
         self.login=tk.BooleanVar(value=self.saved_login)
         ttk.Checkbutton(settings_page,text="开机自启（登录后隐藏到托盘）",variable=self.login,command=self.changed).pack(anchor="w")
         layout=ttk.LabelFrame(frame,text="终端窗口布局",padding=6);layout.pack(fill="x")
-        self.button(layout,"全部归位到右下角",self.restore)
-        self.button(layout,"用终端大小设为默认…",self.choose_size)
+        self.button(layout,"全部归位",self.restore)
+        self.button(layout,"手动设置布局…",self.manual_layout)
+        self.manual_bar=ttk.Frame(frame,padding=6);self.manual_bar.pack(fill="x");self.manual_bar.pack_forget()
+        self.manual_label=ttk.Label(self.manual_bar,wraplength=470);self.manual_label.pack(side="left",fill="x",expand=True)
+        ttk.Button(self.manual_bar,text="确认",command=lambda:self.guard(self.confirm_manual)).pack(side="right")
+        ttk.Button(self.manual_bar,text="取消",command=self.cancel_manual).pack(side="right",padx=4)
         history=ttk.LabelFrame(frame,text="通知历史 · 双击返回原会话",padding=6);history.pack(fill="both",expand=True,pady=(10,0))
         actions=ttk.Frame(history); actions.pack(side="bottom",anchor="w",pady=4)
         self.list=ttk.Treeview(history,columns=("time","source","kind","host","title"),show="headings",selectmode="extended",height=8)
@@ -215,20 +219,31 @@ class Panel:
         p=filedialog.askopenfilename(filetypes=[("Godot 项目","project.godot")])
         if p: self.draft["project"]=p; self.changed(); self.refresh()
 
-    def choose_size(self):
-        dlg=tk.Toplevel(self.root);dlg.title("选择尺寸参考窗口");dlg.transient(self.root)
+    def manual_layout(self):
+        dlg=tk.Toplevel(self.root);dlg.title("选择要摆放的终端");dlg.transient(self.root)
+        ttk.Label(dlg,text="选一个终端，把它拖到想要的位置，再回工作台点「确认」。",wraplength=360).pack(padx=8,pady=6)
         for h in win.terminals():
             if gui.IsIconic(h): continue
             def pick(h=h):
-                a=normalized(gui.GetWindowRect(h),win.workarea(h))
-                self.draft["terminal_size"]=[min(1,a[2]-a[0]),min(1,a[3]-a[1])]
-                self.changed();dlg.destroy()
+                self._manual=h;dlg.destroy()
+                self.manual_label.config(text="已选「%s」：拖到目标位置后点「确认」。"%gui.GetWindowText(h))
+                self.manual_bar.pack(fill="x",before=self.list.master)
             ttk.Button(dlg,text=gui.GetWindowText(h),command=pick).pack(fill="x",padx=8,pady=3)
         ttk.Button(dlg,text="取消",command=dlg.destroy).pack()
         dlg.grab_set()
 
+    def confirm_manual(self):
+        h=getattr(self,"_manual",0)
+        if not h or not gui.IsWindow(h) or gui.IsIconic(h):
+            raise ValueError("所选终端已关闭或最小化，请重新选择。")
+        self.draft["terminal_layout"]=normalized(gui.GetWindowRect(h),win.workarea(h))
+        self.changed();self.cancel_manual()
+
+    def cancel_manual(self):
+        self._manual=0;self.manual_bar.pack_forget()
+
     def restore(self):
-        for h in win.terminals(): win.move(h,bottom_right(win.workarea(h),self.cfg.get("terminal_size",[.5,.5])))
+        for h in win.terminals(): win.move(h,terminal_rect(self.cfg,win.workarea(h)))
 
     def restore_game(self):
         if self.game: win.move(self.game,position(self.cfg["high"],win.workarea(self.game)))
