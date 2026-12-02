@@ -20,6 +20,11 @@ def bottom_right(area,size):
     w,h=[min(1,max(.1,float(v))) for v in size]
     return r-round((r-x)*w),b-round((b-y)*h),r,b
 
+def terminal_rect(cfg,area):
+    from core import position
+    if cfg.get("terminal_layout"): return position(cfg["terminal_layout"],area)
+    return bottom_right(area,cfg.get("terminal_size",[.5,.5]))
+
 def select_pane(rows,pane,marker):
     for row in rows:
         if str(row["pane_id"])==pane and f"[GB:{marker}]" in row["title"]:
