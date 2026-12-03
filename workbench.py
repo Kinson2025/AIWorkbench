@@ -20,6 +20,7 @@ import win32gui as gui
 import win32con as wc
 from core import normalized, position, session_link, notify_text
 import windows as win
+import sound
 from routes import activate,terminal_rect
 from integrations import install_hooks, starts_at_login, set_autostart, remove_hooks
 from notifications import SOURCES, KINDS, eligible, enabled
@@ -98,15 +99,21 @@ def uninstall():
     except OSError: pass
 
 
-def notify(event, sound):
+def notify(event, sound_path):
     text = notify_text(event.get("kind","done"), str(event.get("title",""))[:140])
     source=event.get("source","opencode")
     env = {**os.environ, "AIWB_SOURCE":SOURCES[source],
            "AIWB_LINK":"aiworkbench:notice/"+event["ticket"],
            "AIWB_MESSAGE":text["message"],
-           "AIWB_SILENT":"0" if sound and not text["silent"] else "1"}
-    return subprocess.Popen(["powershell.exe","-NoProfile","-ExecutionPolicy","Bypass","-File",str(ROOT/"toast.ps1")],
+           "AIWB_SILENT":"1"}   # toast stays silent; we play the custom chime below
+    proc = subprocess.Popen(["powershell.exe","-NoProfile","-ExecutionPolicy","Bypass","-File",str(ROOT/"toast.ps1")],
                             env=env, creationflags=subprocess.CREATE_NO_WINDOW)
+    if sound_path:
+        try:
+            import winsound
+            winsound.PlaySound(os.fspath(sound_path), winsound.SND_FILENAME | winsound.SND_ASYNC)
+        except Exception: pass
+    return proc
 
 
 def focus(event):
@@ -194,6 +201,14 @@ class Panel:
             ttk.Checkbutton(group,text="开启通知",variable=v,command=self.changed).grid(row=i,column=1,sticky="w")
         self.login=tk.BooleanVar(value=self.saved_login)
         ttk.Checkbutton(settings_page,text="开机自启（登录后隐藏到托盘）",variable=self.login,command=self.changed).pack(anchor="w")
+        snd=ttk.LabelFrame(settings_page,text="提示音",padding=8);snd.pack(fill="x",pady=10)
+        self.sound=tk.BooleanVar(value=self.cfg.get("sound",True))
+        ttk.Checkbutton(snd,text="播放提示音",variable=self.sound,command=self.changed).pack(anchor="w")
+        self.sound_name=ttk.Label(snd,text=self._sound_desc());self.sound_name.pack(anchor="w",pady=(4,6))
+        sb=ttk.Frame(snd);sb.pack(anchor="w")
+        self.button(sb,"选择提示音…",self.choose_sound)
+        self.button(sb,"试听",self.preview_sound)
+        self.button(sb,"恢复内置",self.reset_sound)
         layout=ttk.LabelFrame(frame,text="终端窗口布局",padding=6);layout.pack(fill="x")
         self.button(layout,"设置布局",self.manual_layout)
         self.button(layout,"应用布局",self.restore)
@@ -274,7 +289,8 @@ class Panel:
         e=dict(e,time=e.get("time") or int(time.time()*1000),ticket=str(uuid.uuid4()))
         save("route-"+e["ticket"]+".json",e)
         if enabled(self.cfg,e.get("source","opencode")):
-            self.pending.append(notify(e, self.cfg.get("sound",True)))
+            path = sound.resolve(self.cfg, DATA) if self.cfg.get("sound",True) else None
+            self.pending.append(notify(e, path))
         # Merge with the on-disk list (not our in-memory copy) so restarts or
         # overlapping instances can never drop entries from recent.json.
         disk = read("recent.json", []) or []
@@ -317,7 +333,26 @@ class Panel:
         prefs={s:v.get() for s,v in self.switches.items()}
         if "notify_sources" in self.cfg or not all(prefs.values()): self.draft["notify_sources"]=prefs
         else: self.draft.pop("notify_sources",None)
+        self.draft["sound"]=self.sound.get()
         self.apply_btn.configure(state="normal" if self.draft!=self.cfg or self.login.get()!=self.saved_login else "disabled")
+
+    def _sound_desc(self):
+        c=self.draft.get("sound_file")
+        return ("自定义："+Path(c).name) if c else "内置独特提示音"
+
+    def choose_sound(self):
+        p=filedialog.askopenfilename(parent=self.root,filetypes=[("WAV 声音","*.wav"),("所有文件","*.*")])
+        if p:
+            self.draft["sound_file"]=p; self.sound_name.config(text=self._sound_desc()); self.changed()
+
+    def preview_sound(self):
+        try:
+            import winsound
+            winsound.PlaySound(os.fspath(sound.resolve(self.draft, DATA)), winsound.SND_FILENAME|winsound.SND_ASYNC)
+        except Exception as e: messagebox.showerror("AI Workbench",str(e),parent=self.root)
+
+    def reset_sound(self):
+        self.draft.pop("sound_file",None); self.sound_name.config(text=self._sound_desc()); self.changed()
 
     def ok(self):
         self._save_geom(); self.persist();self.root.withdraw()
@@ -325,6 +360,7 @@ class Panel:
     def cancel(self):
         self._save_geom(); self.draft=deepcopy(self.cfg)
         for s,v in self.switches.items(): v.set(enabled(self.cfg,s))
+        self.sound.set(self.cfg.get("sound",True)); self.sound_name.config(text=self._sound_desc())
         self.login.set(self.saved_login);self.changed();self.refresh();self.root.withdraw()
 
     def manual_layout(self):
