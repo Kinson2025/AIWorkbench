@@ -15,11 +15,11 @@ def enabled(cfg, source):
 
 def claude_link(sid):
     if not re.fullmatch(UUID,sid): raise ValueError("Claude 会话 ID 无效")
-    return "gamebench:claude/"+sid
+    return "aiworkbench:claude/"+sid
 
 
 def claude_id(link):
-    match=re.fullmatch("gamebench:claude/("+UUID+")",link)
+    match=re.fullmatch("aiworkbench:claude/("+UUID+")",link)
     return match[1] if match else None
 
 

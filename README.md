@@ -17,14 +17,14 @@
 
 ## 便携 exe（另一台 Win10 x64，免 Python）
 
-在本机（有 Python+pywin32）运行 `powershell -File build_exe.ps1`，产物在 `dist\GameBench\`（GameBench.exe + _internal）。**把整个 `dist\GameBench` 文件夹拷到目标电脑**即可，目标无需 Python/.NET。
+在本机（有 Python+pywin32）运行 `powershell -File build_exe.ps1`，产物在 `dist\AI工作台\`（AI工作台.exe + _internal）。**把整个 `dist\AI工作台` 文件夹拷到目标电脑**即可，目标无需 Python/.NET。
 
-目标电脑首次使用：`GameBench.exe --install`（注册通知协议、OpenCode 插件、Claude hooks、可选自启），之后双击 `GameBench.exe` 或加 `--tray` 静默启动。状态存于目标机 `%LOCALAPPDATA%\AI-GameWorkbench`。便携包不含任何第三方程序；要启动某程序用「新增/启动…」或右键「修改启动路径」指向目标机上的 exe。
+目标电脑首次使用：`AI工作台.exe --install`（注册通知协议、OpenCode 插件、Claude hooks、可选自启），之后双击 `AI工作台.exe` 或加 `--tray` 静默启动。状态存于目标机 `%LOCALAPPDATA%\AI工作台`。便携包不含任何第三方程序；要启动某程序用「新增/启动…」或右键「修改启动路径」指向目标机上的 exe。
 
 注意：PyInstaller 无签名 exe 在部分 Win10 上可能触发 SmartScreen/杀软提示，选「仍要运行」或加白名单；onedir 比 onefile 更不易误报。
 
 ## 安装及验证
 
-使用 Python 3.12（含 tkinter）、pywin32、Windows PowerShell，运行 `python workbench.py --install` 配置当前用户的通知协议、OpenCode 插件和 Claude hooks。状态继续保存在 `%LOCALAPPDATA%\AI-GameWorkbench`，原配置和历史沿用。已开的 OpenCode 可 `/reload`；已开的 Claude 需重新进入以执行 SessionStart。Claude 的错误通知对应 `StopFailure`，提问对应 AskUserQuestion 或 MCP Elicitation，普通空闲不算提问。
+使用 Python 3.12（含 tkinter）、pywin32、Windows PowerShell，运行 `python workbench.py --install` 配置当前用户的通知协议、OpenCode 插件和 Claude hooks。状态继续保存在 `%LOCALAPPDATA%\AI工作台`，原配置和历史沿用。已开的 OpenCode 可 `/reload`；已开的 Claude 需重新进入以执行 SessionStart。Claude 的错误通知对应 `StopFailure`，提问对应 AskUserQuestion 或 MCP Elicitation，普通空闲不算提问。
 
 `python -m unittest discover` 测试策略、路由、布局；`python acceptance.py` 在临时数据目录验证面板应用/取消、历史删除、独立通知开关。

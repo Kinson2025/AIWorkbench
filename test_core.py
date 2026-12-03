@@ -12,7 +12,7 @@ class WorkbenchTests(unittest.TestCase):
     def test_each_notification_keeps_its_session(self):
         links = [session_link(s) for s in ("ses_A123", "ses_B456")]
         self.assertEqual([parse_link(x) for x in reversed(links)], ["ses_B456", "ses_A123"])
-        for bad in ("gamebench:open/../file", "gamebench:open/ses_one?x=cmd"):
+        for bad in ("aiworkbench:open/../file", "aiworkbench:open/ses_one?x=cmd"):
             self.assertIsNone(parse_link(bad))
 
     def test_three_notice_kinds_have_distinct_text(self):

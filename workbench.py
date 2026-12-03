@@ -27,9 +27,9 @@ from notifications import SOURCES, KINDS, eligible, enabled
 ROOT = Path(__file__).resolve().parent
 FROZEN = getattr(sys,"frozen",False)
 BASE = Path(sys.executable).resolve().parent if FROZEN else ROOT
-DATA = Path(os.environ["LOCALAPPDATA"]) / "AI-GameWorkbench"
+DATA = Path(os.environ["LOCALAPPDATA"]) / "AI工作台"
 DATA.mkdir(exist_ok=True)
-PLUGIN = Path(os.getenv("XDG_CONFIG_HOME", Path.home()/".config"))/"opencode/plugins/gamebench/tui.ts"
+PLUGIN = Path(os.getenv("XDG_CONFIG_HOME", Path.home()/".config"))/"opencode/plugins/aiworkbench/tui.ts"
 
 
 def read(name, default=None):
@@ -63,9 +63,9 @@ def install():
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     command = f'"{sys.executable}" --open "%1"' if FROZEN else f'"{pythonw}" "{Path(__file__).resolve()}" --open "%1"'
     for key, values in {
-        r"Software\Classes\gamebench":{"":"URL:AI Game Workbench","URL Protocol":""},
-        r"Software\Classes\gamebench\shell\open\command":{"":command},
-        r"Software\Classes\AppUserModelId\Local.AIGameWorkbench":{"DisplayName":"AI工作台"},
+        r"Software\Classes\aiworkbench":{"":"URL:AI工作台","URL Protocol":""},
+        r"Software\Classes\aiworkbench\shell\open\command":{"":command},
+        r"Software\Classes\AppUserModelId\Local.AIWorkbench":{"DisplayName":"AI工作台"},
     }.items():
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER,key) as k:
             for name,val in values.items(): winreg.SetValueEx(k,name,0,winreg.REG_SZ,val)
@@ -78,10 +78,10 @@ def install():
 def notify(event, sound):
     text = notify_text(event.get("kind","done"), str(event.get("title",""))[:140])
     source=event.get("source","opencode")
-    env = {**os.environ, "GAMEBENCH_SOURCE":SOURCES[source],
-           "GAMEBENCH_LINK":"gamebench:notice/"+event["ticket"],
-           "GAMEBENCH_MESSAGE":text["message"],
-           "GAMEBENCH_SILENT":"0" if sound and not text["silent"] else "1"}
+    env = {**os.environ, "AIWB_SOURCE":SOURCES[source],
+           "AIWB_LINK":"aiworkbench:notice/"+event["ticket"],
+           "AIWB_MESSAGE":text["message"],
+           "AIWB_SILENT":"0" if sound and not text["silent"] else "1"}
     return subprocess.Popen(["powershell.exe","-NoProfile","-ExecutionPolicy","Bypass","-File",str(ROOT/"toast.ps1")],
                             env=env, creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -310,7 +310,7 @@ class Panel:
         def rebuild():
             for w in box.winfo_children(): w.destroy()
             for i in win.all_windows():
-                if i["cls"] in ("TkTopLevel","LocalGameBenchTray"): continue
+                if i["cls"] in ("TkTopLevel","LocalAIWorkbenchTray"): continue
                 def pick(i=i):
                     dlg.destroy(); on_pick(i)
                 ttk.Button(box,text=i["title"] or i["cls"],command=pick).pack(fill="x",padx=8,pady=2)
@@ -496,9 +496,9 @@ class Panel:
                     elif action==2: self.tray_q.put("quit")
                 finally: gui.DestroyMenu(menu)
             return 0
-        cls=gui.WNDCLASS(); cls.lpszClassName="LocalGameBenchTray"; cls.lpfnWndProc={msg:clicked}
+        cls=gui.WNDCLASS(); cls.lpszClassName="LocalAIWorkbenchTray"; cls.lpfnWndProc={msg:clicked}
         cls.hInstance=win32api.GetModuleHandle(None); atom=gui.RegisterClass(cls)
-        h=gui.CreateWindow(atom,"GameWorkbenchTray",0,0,0,0,0,0,0,cls.hInstance,None)
+        h=gui.CreateWindow(atom,"AIWorkbenchTray",0,0,0,0,0,0,0,cls.hInstance,None)
         self.icon=(h,1)
         gui.Shell_NotifyIcon(gui.NIM_ADD,(h,1,gui.NIF_ICON|gui.NIF_MESSAGE|gui.NIF_TIP,msg,
              gui.LoadIcon(0,wc.IDI_APPLICATION),"AI工作台"))
@@ -557,7 +557,7 @@ def main():
         import claude_hook; claude_hook.main(); return
     if sys.argv[1:]==["--install"]: install(); return
     if len(sys.argv)==3 and sys.argv[1]=="--open":
-        if sys.argv[2].startswith("gamebench:notice/"):
+        if sys.argv[2].startswith("aiworkbench:notice/"):
             ticket=str(uuid.UUID(sys.argv[2].split("/",1)[1]));focus(read("route-"+ticket+".json"))
         else: raise ValueError("旧通知没有记录来源终端，无法准确定位。")
         return
@@ -571,7 +571,7 @@ def main():
         hs=win.by_title(sub) if sub else []
         if not hs: raise ValueError("用法：--click X Y <窗口标题关键字>")
         win.click_client(hs[0],int(sys.argv[2]),int(sys.argv[3])); return
-    mutex=win32event.CreateMutex(None,False,"Local\\AI.GameWorkbench.Panel")
+    mutex=win32event.CreateMutex(None,False,"Local\\AI.Workbench.Panel")
     if win32api.GetLastError()==183:
         if "--tray" not in sys.argv: (DATA/"show").touch()
         return

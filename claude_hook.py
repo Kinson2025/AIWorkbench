@@ -27,7 +27,7 @@ def main():
         return
     kind=claude_kind(event)
     if not kind: return
-    folder=Path(os.environ["LOCALAPPDATA"])/"AI-GameWorkbench"
+    folder=Path(os.environ["LOCALAPPDATA"])/"AI工作台"
     folder.mkdir(exist_ok=True)
     token=uuid.uuid4().hex
     payload=dict(source="claude",id=sid,kind=kind,title=label,time=time.time_ns()//1000000,origin=origin,marker=marker)

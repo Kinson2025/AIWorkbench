@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from "
 import { join } from "node:path"
 import { randomUUID } from "node:crypto"
 
-export default Plugin.define({id:"local.gamebench", setup(c) {
-  const dir=join(process.env.LOCALAPPDATA!, "AI-GameWorkbench")
+export default Plugin.define({id:"local.aiworkbench", setup(c) {
+  const dir=join(process.env.LOCALAPPDATA!, "AI工作台")
   mkdirSync(dir,{recursive:true})
   const read=(n:string)=>{try{return JSON.parse(readFileSync(join(dir,n),"utf8"))}catch{return null}}
   const save=(n:string,v:unknown)=>{
