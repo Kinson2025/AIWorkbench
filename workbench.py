@@ -21,7 +21,7 @@ import win32con as wc
 from core import normalized, position, session_link, notify_text
 import windows as win
 from routes import activate,terminal_rect
-from integrations import install_hooks, starts_at_login, set_autostart
+from integrations import install_hooks, starts_at_login, set_autostart, remove_hooks
 from notifications import SOURCES, KINDS, eligible, enabled
 
 ROOT = Path(__file__).resolve().parent
@@ -73,6 +73,29 @@ def install():
     shutil.copy2(ROOT/"bridge/tui.ts",PLUGIN)
     install_hooks()
     cfg=settings(); save("settings.json",cfg)
+
+
+def _delkey(path):
+    try: k=winreg.OpenKey(winreg.HKEY_CURRENT_USER,path)
+    except OSError: return
+    names=[]; i=0
+    while True:
+        try: names.append(winreg.EnumKey(k,i)); i+=1
+        except OSError: break
+    k.Close()
+    for n in names: _delkey(path+"\\"+n)
+    try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER,path)
+    except OSError: pass
+
+
+def uninstall():
+    # Reverse install(): HKCU only, never touch system-wide handlers or user data.
+    set_autostart(False)
+    remove_hooks()
+    _delkey(r"Software\Classes\aiworkbench")
+    _delkey(r"Software\Classes\AppUserModelId\Local.AIWorkbench")
+    try: shutil.rmtree(PLUGIN.parent)
+    except OSError: pass
 
 
 def notify(event, sound):
@@ -556,6 +579,7 @@ def main():
     if sys.argv[1:]==["--claude-hook"]:
         import claude_hook; claude_hook.main(); return
     if sys.argv[1:]==["--install"]: install(); return
+    if sys.argv[1:]==["--uninstall"]: uninstall(); return
     if len(sys.argv)==3 and sys.argv[1]=="--open":
         if sys.argv[2].startswith("aiworkbench:notice/"):
             ticket=str(uuid.UUID(sys.argv[2].split("/",1)[1]));focus(read("route-"+ticket+".json"))
