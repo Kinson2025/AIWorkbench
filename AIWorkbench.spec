@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Portable (onedir) build: dist/AI工作台/ contains AI工作台.exe + _internal.
+# Portable (onedir) build: dist/AIWorkbench/ contains AIWorkbench.exe + _internal.
 # Copy that whole folder to another Win10 x64 machine; no Python needed.
 a = Analysis(
     ['workbench.py'],
@@ -21,7 +21,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name='AI工作台',
+    name='AIWorkbench',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -29,4 +29,4 @@ exe = EXE(
     console=False,
     icon=None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='AI工作台')
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='AIWorkbench')

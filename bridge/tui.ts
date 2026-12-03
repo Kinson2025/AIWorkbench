@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { randomUUID } from "node:crypto"
 
 export default Plugin.define({id:"local.aiworkbench", setup(c) {
-  const dir=join(process.env.LOCALAPPDATA!, "AI工作台")
+  const dir=join(process.env.LOCALAPPDATA!, "AIWorkbench")
   mkdirSync(dir,{recursive:true})
   const read=(n:string)=>{try{return JSON.parse(readFileSync(join(dir,n),"utf8"))}catch{return null}}
   const save=(n:string,v:unknown)=>{
