@@ -144,10 +144,14 @@ class Panel:
             self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
         root.title("AI Workbench"); root.geometry("740x570+50+80");root.minsize(590,460)
-        # Explicit font+rowheight so Treeview rows don't overlap on machines with
-        # different default Tk scaling/CJK metrics.
+        # Derive row height and column widths from the ACTUAL font metrics so the
+        # Treeview doesn't overlap or clip on machines with different DPI scaling.
+        import tkinter.font as tkfont
+        _f=tkfont.Font(family="Microsoft YaHei UI", size=10)
+        self._rh=_f.metrics("linespace")+8
+        self._cw=lambda t,e=24: _f.measure(t)+e
         st=ttk.Style()
-        st.configure("Treeview", rowheight=26, font=("Microsoft YaHei UI",10))
+        st.configure("Treeview", rowheight=self._rh, font=("Microsoft YaHei UI",10))
         st.configure("Treeview.Heading", font=("Microsoft YaHei UI",10))
         root.protocol("WM_DELETE_WINDOW",self.cancel)
         outer=ttk.Frame(root,padding=12);outer.pack(fill="both",expand=True)
@@ -164,7 +168,7 @@ class Panel:
         self.button(a,"截取窗口",self.shot)
         wl=ttk.LabelFrame(project,text="窗口布局",padding=10);wl.pack(fill="both",expand=True,pady=10)
         self.wlist=ttk.Treeview(wl,columns=("name","match","auto"),show="headings",height=5,selectmode="browse")
-        for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(180,260,64)):
+        for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(self._cw("名称"),260,self._cw("自动"))):
             self.wlist.heading(key,text=label);self.wlist.column(key,width=width,minwidth=40,stretch=key=="match")
         self.wlist.pack(fill="both",expand=True)
         self.wlist.bind("<<TreeviewSelect>>",self.on_wselect)
@@ -201,7 +205,8 @@ class Panel:
         history=ttk.LabelFrame(frame,text="通知历史 · 双击返回原会话",padding=6);history.pack(fill="both",expand=True,pady=(10,0))
         actions=ttk.Frame(history); actions.pack(side="bottom",anchor="w",pady=4)
         self.list=ttk.Treeview(history,columns=("time","source","kind","host","title"),show="headings",selectmode="extended",height=8)
-        for key,label,width in zip(self.list["columns"],("时间","来源","状态","终端","项目 / 会话"),(120,92,84,92,220)):
+        for key,label,width in zip(self.list["columns"],("时间","来源","状态","终端","项目 / 会话"),
+                (self._cw("时间"),self._cw("来源"),self._cw("状态"),self._cw("终端"),220)):
             self.list.heading(key,text=label);self.list.column(key,width=width,minwidth=50,stretch=key=="title")
         bar=ttk.Scrollbar(history,orient="vertical",command=self.list.yview);bar.pack(side="right",fill="y")
         self.list.configure(yscrollcommand=bar.set);self.list.pack(fill="both",expand=True)
