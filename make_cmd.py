@@ -1,0 +1,41 @@
+"""Regenerate 安装.cmd / 卸载.cmd as ASCII-only batch files.
+
+Why ASCII: cmd.exe tokenizes on raw bytes, and Chinese (GBK) trail bytes fall in the
+ASCII range, so Chinese inside a .bat (especially in if/paren blocks) breaks parsing.
+The exe is located with a wildcard so its Chinese filename never appears in code.
+See 使用说明.md for the Chinese instructions."""
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+dist = root / "dist" / "AI工作台"
+
+install = (
+    "@echo off\r\n"
+    'cd /d "%~dp0"\r\n'
+    'for %%F in ("%~dp0*.exe") do "%%F" --install\r\n'
+    "if errorlevel 1 (\r\n"
+    "  echo INSTALL FAILED.\r\n"
+    ") else (\r\n"
+    "  echo INSTALL OK. Double-click the app exe to start.\r\n"
+    "  echo Then: in OpenCode run /reload; reopen Claude sessions.\r\n"
+    ")\r\n"
+    "pause\r\n"
+)
+uninstall = (
+    "@echo off\r\n"
+    'cd /d "%~dp0"\r\n'
+    'for %%F in ("%~dp0*.exe") do "%%F" --uninstall\r\n'
+    "if errorlevel 1 (\r\n"
+    "  echo UNINSTALL FAILED.\r\n"
+    ") else (\r\n"
+    "  echo UNINSTALL OK. Layout/history are kept; you can delete this folder.\r\n"
+    ")\r\n"
+    "pause\r\n"
+)
+
+for folder in (root, dist):
+    if not folder.exists():
+        continue
+    (folder / "安装.cmd").write_bytes(install.encode("ascii"))
+    (folder / "卸载.cmd").write_bytes(uninstall.encode("ascii"))
+    print("wrote ASCII cmd to", folder)
