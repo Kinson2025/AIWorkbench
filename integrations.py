@@ -60,3 +60,27 @@ def install_hooks():
         tmp=settings.with_suffix(".aiworkbench.tmp")
         tmp.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
         tmp.replace(settings)
+
+
+def remove_hooks():
+    settings=Path(os.environ.get("CLAUDE_CONFIG_DIR",Path.home()/".claude"))/"settings.json"
+    if not settings.exists(): return
+    obj=json.loads(settings.read_text(encoding="utf-8-sig"))
+    groups=obj.get("hooks")
+    if not isinstance(groups,dict): return
+    def ours(h):
+        blob=json.dumps(h)
+        return "claude_hook.py" in blob or "--claude-hook" in blob
+    changed=False
+    for ev in list(groups):
+        kept=[]
+        for entry in groups[ev]:
+            hs=[h for h in entry.get("hooks",[]) if not ours(h)]
+            if len(hs)!=len(entry.get("hooks",[])): changed=True
+            if hs: kept.append({**entry,"hooks":hs})
+        if kept: groups[ev]=kept
+        else: groups.pop(ev,None)
+    if changed:
+        tmp=settings.with_suffix(".aiworkbench.tmp")
+        tmp.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
+        tmp.replace(settings)
