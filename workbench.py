@@ -204,11 +204,13 @@ class Panel:
         snd=ttk.LabelFrame(settings_page,text="提示音",padding=8);snd.pack(fill="x",pady=10)
         self.sound=tk.BooleanVar(value=self.cfg.get("sound",True))
         ttk.Checkbutton(snd,text="播放提示音",variable=self.sound,command=self.changed).pack(anchor="w")
-        self.sound_name=ttk.Label(snd,text=self._sound_desc());self.sound_name.pack(anchor="w",pady=(4,6))
-        sb=ttk.Frame(snd);sb.pack(anchor="w")
-        self.button(sb,"选择提示音…",self.choose_sound)
-        self.button(sb,"试听",self.preview_sound)
-        self.button(sb,"恢复内置",self.reset_sound)
+        row=ttk.Frame(snd);row.pack(fill="x",pady=(6,4))
+        self.sound_pick=ttk.Combobox(row,width=12,state="readonly",values=list(sound.PRESETS)+["自定义…"])
+        self.sound_pick.set(self.cfg.get("sound_kind", sound.DEFAULT) if not self.cfg.get("sound_file") else Path(self.cfg["sound_file"]).name)
+        self.sound_pick.pack(side="left")
+        self.sound_pick.bind("<<ComboboxSelected>>", self.on_sound_pick)
+        self.button(row,"试听",self.preview_sound)
+        ttk.Label(snd,text="下拉选内置铃声；选「自定义…」可指定自己的 wav。改完点应用/确定保存。",wraplength=430,foreground="#666").pack(anchor="w",pady=(4,0))
         layout=ttk.LabelFrame(frame,text="终端窗口布局",padding=6);layout.pack(fill="x")
         self.button(layout,"设置布局",self.manual_layout)
         self.button(layout,"应用布局",self.restore)
@@ -336,23 +338,27 @@ class Panel:
         self.draft["sound"]=self.sound.get()
         self.apply_btn.configure(state="normal" if self.draft!=self.cfg or self.login.get()!=self.saved_login else "disabled")
 
-    def _sound_desc(self):
-        c=self.draft.get("sound_file")
-        return ("自定义："+Path(c).name) if c else "内置独特提示音"
-
-    def choose_sound(self):
-        p=filedialog.askopenfilename(parent=self.root,filetypes=[("WAV 声音","*.wav"),("所有文件","*.*")])
-        if p:
-            self.draft["sound_file"]=p; self.sound_name.config(text=self._sound_desc()); self.changed()
+    def on_sound_pick(self, _=None):
+        v = self.sound_pick.get()
+        if v == "自定义…":
+            p = filedialog.askopenfilename(parent=self.root, filetypes=[("WAV 声音","*.wav"),("所有文件","*.*")])
+            if p:
+                self.draft["sound_file"] = p
+                self.draft.pop("sound_kind", None)
+                self.sound_pick.set(Path(p).name)
+            else:
+                self.sound_pick.set(self.draft.get("sound_kind", sound.DEFAULT))
+        elif v in sound.PRESETS:
+            self.draft["sound_kind"] = v
+            self.draft.pop("sound_file", None)
+        self.changed()
 
     def preview_sound(self):
         try:
             import winsound
-            winsound.PlaySound(os.fspath(sound.resolve(self.draft, DATA)), winsound.SND_FILENAME|winsound.SND_ASYNC)
-        except Exception as e: messagebox.showerror("AI Workbench",str(e),parent=self.root)
-
-    def reset_sound(self):
-        self.draft.pop("sound_file",None); self.sound_name.config(text=self._sound_desc()); self.changed()
+            winsound.PlaySound(os.fspath(sound.resolve(self.draft, DATA)), winsound.SND_FILENAME | winsound.SND_ASYNC)
+        except Exception as e:
+            messagebox.showerror("AI Workbench", str(e), parent=self.root)
 
     def ok(self):
         self._save_geom(); self.persist();self.root.withdraw()
@@ -360,7 +366,8 @@ class Panel:
     def cancel(self):
         self._save_geom(); self.draft=deepcopy(self.cfg)
         for s,v in self.switches.items(): v.set(enabled(self.cfg,s))
-        self.sound.set(self.cfg.get("sound",True)); self.sound_name.config(text=self._sound_desc())
+        self.sound.set(self.cfg.get("sound",True))
+        self.sound_pick.set(self.cfg.get("sound_kind", sound.DEFAULT) if not self.cfg.get("sound_file") else Path(self.cfg["sound_file"]).name)
         self.login.set(self.saved_login);self.changed();self.refresh();self.root.withdraw()
 
     def manual_layout(self):
