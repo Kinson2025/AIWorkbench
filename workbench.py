@@ -144,15 +144,14 @@ class Panel:
             self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
         root.title("AI Workbench"); root.geometry("740x570+50+80");root.minsize(590,460)
-        # Derive row height and column widths from the ACTUAL font metrics so the
-        # Treeview doesn't overlap or clip on machines with different DPI scaling.
+        # Match the app's default font (same as labels/headings) but derive row height
+        # and column widths from its real metrics so rows don't overlap on any DPI.
         import tkinter.font as tkfont
-        _f=tkfont.Font(family="Microsoft YaHei UI", size=10)
+        _f=tkfont.nametofont("TkDefaultFont")
         self._rh=_f.metrics("linespace")+8
         self._cw=lambda t,e=24: _f.measure(t)+e
         st=ttk.Style()
-        st.configure("Treeview", rowheight=self._rh, font=("Microsoft YaHei UI",10))
-        st.configure("Treeview.Heading", font=("Microsoft YaHei UI",10))
+        st.configure("Treeview", rowheight=self._rh)
         root.protocol("WM_DELETE_WINDOW",self.cancel)
         outer=ttk.Frame(root,padding=12);outer.pack(fill="both",expand=True)
         footer=ttk.Frame(outer);footer.pack(side="bottom",fill="x",pady=(10,0))
