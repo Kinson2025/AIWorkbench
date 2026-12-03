@@ -247,6 +247,7 @@ class Panel:
         try:
             if self.root.state() in ("withdrawn","iconic"): return
             self.cfg["win"]=self.root.geometry()
+            self.draft["win"]=self.cfg["win"]
             save("settings.json", self.cfg)
         except Exception: pass
 
@@ -266,7 +267,7 @@ class Panel:
                 w=tree.column(col,"width")
                 if cur.get(col)!=w: cur[col]=w; changed=True
         if changed:
-            self.cfg["colw"]=self._colw; save("settings.json", self.cfg)
+            self.cfg["colw"]=self._colw; self.draft["colw"]=self._colw; save("settings.json", self.cfg)
 
     def add_notice(self, e):
         if not eligible(e.get("kind","done")): return
@@ -305,6 +306,10 @@ class Panel:
     def persist(self):
         self.changed()
         if self.login.get()!=self.saved_login: set_autostart(self.login.get())
+        # win/colw are live state (kept current in cfg by _save_geom/_sync_colw);
+        # merge them into the draft so saving settings never reverts them.
+        for k in ("win","colw"):
+            if k in self.cfg: self.draft[k]=self.cfg[k]
         save("settings.json",self.draft);self.cfg=deepcopy(self.draft)
         self.saved_login=self.login.get();self.changed()
 
@@ -617,7 +622,7 @@ class Panel:
             while not self.tray_q.empty():
                 act=self.tray_q.get()
                 if act=="show": self.show()
-                elif act=="quit": self.root.destroy(); return
+                elif act=="quit": self._save_geom(); self.root.destroy(); return
             if not self.results.empty(): messagebox.showinfo("AI Workbench",self.results.get(),parent=self.root)
             for path in sorted(DATA.glob("notify-*.json")):
                 e=read(path.name)
