@@ -144,6 +144,11 @@ class Panel:
             self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
         root.title("AI Workbench"); root.geometry("740x570+50+80");root.minsize(590,460)
+        # Explicit font+rowheight so Treeview rows don't overlap on machines with
+        # different default Tk scaling/CJK metrics.
+        st=ttk.Style()
+        st.configure("Treeview", rowheight=26, font=("Microsoft YaHei UI",10))
+        st.configure("Treeview.Heading", font=("Microsoft YaHei UI",10))
         root.protocol("WM_DELETE_WINDOW",self.cancel)
         outer=ttk.Frame(root,padding=12);outer.pack(fill="both",expand=True)
         footer=ttk.Frame(outer);footer.pack(side="bottom",fill="x",pady=(10,0))
@@ -159,7 +164,7 @@ class Panel:
         self.button(a,"截取窗口",self.shot)
         wl=ttk.LabelFrame(project,text="窗口布局",padding=10);wl.pack(fill="both",expand=True,pady=10)
         self.wlist=ttk.Treeview(wl,columns=("name","match","auto"),show="headings",height=5,selectmode="browse")
-        for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(180,260,50)):
+        for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(180,260,64)):
             self.wlist.heading(key,text=label);self.wlist.column(key,width=width,minwidth=40,stretch=key=="match")
         self.wlist.pack(fill="both",expand=True)
         self.wlist.bind("<<TreeviewSelect>>",self.on_wselect)
@@ -196,7 +201,7 @@ class Panel:
         history=ttk.LabelFrame(frame,text="通知历史 · 双击返回原会话",padding=6);history.pack(fill="both",expand=True,pady=(10,0))
         actions=ttk.Frame(history); actions.pack(side="bottom",anchor="w",pady=4)
         self.list=ttk.Treeview(history,columns=("time","source","kind","host","title"),show="headings",selectmode="extended",height=8)
-        for key,label,width in zip(self.list["columns"],("时间","来源","状态","终端","项目 / 会话"),(112,87,82,85,200)):
+        for key,label,width in zip(self.list["columns"],("时间","来源","状态","终端","项目 / 会话"),(120,92,84,92,220)):
             self.list.heading(key,text=label);self.list.column(key,width=width,minwidth=50,stretch=key=="title")
         bar=ttk.Scrollbar(history,orient="vertical",command=self.list.yview);bar.pack(side="right",fill="y")
         self.list.configure(yscrollcommand=bar.set);self.list.pack(fill="both",expand=True)
