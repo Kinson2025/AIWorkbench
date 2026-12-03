@@ -9,7 +9,7 @@ import winreg
 ROOT=Path(__file__).resolve().parent
 FROZEN=getattr(sys,"frozen",False)
 RUN_KEY=r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_NAME="Local.AIGameWorkbench"
+RUN_NAME="Local.AIWorkbench"
 
 
 def self_cmd(*extra):
@@ -55,8 +55,8 @@ def install_hooks():
         if matcher: entry["matcher"]=matcher
         if entry not in rows: rows.append(entry); changed=True
     if changed:
-        backup=settings.with_name("settings.before-gamebench.json")
+        backup=settings.with_name("settings.before-aiworkbench.json")
         if settings.exists() and not backup.exists(): shutil.copy2(settings,backup)
-        tmp=settings.with_suffix(".gamebench.tmp")
+        tmp=settings.with_suffix(".aiworkbench.tmp")
         tmp.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
         tmp.replace(settings)

@@ -15,11 +15,11 @@ def position(box, work):
 def session_link(session):
     if not re.fullmatch(r"ses_[A-Za-z0-9_-]{1,128}", session):
         raise ValueError("Invalid session ID")
-    return "gamebench:open/" + session
+    return "aiworkbench:open/" + session
 
 
 def parse_link(link):
-    m = re.fullmatch(r"gamebench:open/(ses_[A-Za-z0-9_-]{1,128})", link)
+    m = re.fullmatch(r"aiworkbench:open/(ses_[A-Za-z0-9_-]{1,128})", link)
     return m.group(1) if m else None
 
 

@@ -26,5 +26,5 @@ class Notices(unittest.TestCase):
     def test_source_specific_activation(self):
         sid="a8ba5500-6573-42e4-adef-cab020e73b73"
         self.assertEqual(claude_id(claude_link(sid)),sid)
-        self.assertIsNone(claude_id("gamebench:open/ses_123"))
+        self.assertIsNone(claude_id("aiworkbench:open/ses_123"))
         self.assertIsNone(claude_id(claude_link(sid)+"/other"))
