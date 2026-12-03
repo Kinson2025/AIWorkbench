@@ -206,7 +206,7 @@ class Panel:
         actions=ttk.Frame(history); actions.pack(side="bottom",anchor="w",pady=4)
         self.list=ttk.Treeview(history,columns=("time","source","kind","host","title"),show="headings",selectmode="extended",height=8)
         for key,label,width in zip(self.list["columns"],("时间","来源","状态","终端","项目 / 会话"),
-                (self._cw("时间"),self._cw("来源"),self._cw("状态"),self._cw("终端"),220)):
+                (self._cw("12-03 23:59:59"),self._cw("OpenCode"),self._cw("等待授权"),self._cw("Windows Terminal"),220)):
             self.list.heading(key,text=label);self.list.column(key,width=width,minwidth=50,stretch=key=="title")
         bar=ttk.Scrollbar(history,orient="vertical",command=self.list.yview);bar.pack(side="right",fill="y")
         self.list.configure(yscrollcommand=bar.set);self.list.pack(fill="both",expand=True)
