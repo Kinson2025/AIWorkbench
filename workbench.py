@@ -132,6 +132,7 @@ class Panel:
         self.recent=read("recent.json",[]); self.pending=[]
         self.results=queue.SimpleQueue(); self.tray_q=queue.Queue()
         self.draft=deepcopy(self.cfg); self.saved_login=starts_at_login()
+        self._colw=self.cfg.get("colw",{})
         if "windows" not in self.cfg:
             self.cfg["windows"]=[]; self.draft["windows"]=[]
             save("settings.json",self.cfg)
@@ -169,6 +170,7 @@ class Panel:
         self.wlist=ttk.Treeview(wl,columns=("name","match","auto"),show="headings",height=5,selectmode="browse")
         for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(self._cw("名称"),260,self._cw("自动"))):
             self.wlist.heading(key,text=label);self.wlist.column(key,width=width,minwidth=40,stretch=key=="match")
+        self._apply_colw(self.wlist,"wlist")
         self.wlist.pack(fill="both",expand=True)
         self.wlist.bind("<<TreeviewSelect>>",self.on_wselect)
         self.wlist.bind("<Double-Button-1>",self.on_wdouble)
@@ -207,6 +209,7 @@ class Panel:
         for key,label,width in zip(self.list["columns"],("时间","来源","状态","终端","项目 / 会话"),
                 (self._cw("12-03 23:59:59"),self._cw("OpenCode"),self._cw("等待授权"),self._cw("Windows Terminal"),220)):
             self.list.heading(key,text=label);self.list.column(key,width=width,minwidth=50,stretch=key=="title")
+        self._apply_colw(self.list,"history")
         bar=ttk.Scrollbar(history,orient="vertical",command=self.list.yview);bar.pack(side="right",fill="y")
         self.list.configure(yscrollcommand=bar.set);self.list.pack(fill="both",expand=True)
         self.list.tag_configure("alternate",background="#eef4fa")
@@ -246,6 +249,24 @@ class Panel:
             self.cfg["win"]=self.root.geometry()
             save("settings.json", self.cfg)
         except Exception: pass
+
+    def _apply_colw(self, tree, key):
+        saved=self._colw.get(key,{})
+        for col in tree["columns"]:
+            if col in saved: tree.column(col, width=saved[col])
+
+    def _sync_colw(self):
+        # Persist user-dragged widths for non-stretch columns; skip stretch columns
+        # (they follow window size) to avoid feedback loops.
+        changed=False
+        for tree,key in ((self.list,"history"),(self.wlist,"wlist")):
+            cur=self._colw.setdefault(key,{})
+            for col in tree["columns"]:
+                if tree.column(col,"stretch"): continue
+                w=tree.column(col,"width")
+                if cur.get(col)!=w: cur[col]=w; changed=True
+        if changed:
+            self.cfg["colw"]=self._colw; save("settings.json", self.cfg)
 
     def add_notice(self, e):
         if not eligible(e.get("kind","done")): return
@@ -605,6 +626,7 @@ class Panel:
             self.pending=[p for p in self.pending if p.poll() is None]
             if (DATA/"show").exists(): (DATA/"show").unlink(); self.show()
             self.status.config(text="已注册 %d 个窗口布局"%len(self.cfg.get("windows",[])))
+            self._sync_colw()
         except Exception as e:
             with (DATA/"error.log").open("a",encoding="utf8") as f: f.write(traceback.format_exc()+"\n")
             self.status.config(text=str(e))
