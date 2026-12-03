@@ -143,7 +143,7 @@ class Panel:
         if changed:
             self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
-        root.title("AI Workbench"); root.geometry("740x570+50+80");root.minsize(590,460)
+        root.title("AI Workbench"); root.minsize(590,460); root.geometry(self._restore_geom())
         # Match the app's default font (same as labels/headings) but derive row height
         # and column widths from its real metrics so rows don't overlap on any DPI.
         import tkinter.font as tkfont
@@ -217,8 +217,35 @@ class Panel:
         self.refresh()
         self.status=ttk.Label(project);self.status.pack(anchor="w")
         self.changed()
+        self._geomjob=None
+        root.bind("<Configure>", self._on_configure)
         self.tray()
         self.tick()
+
+    def _restore_geom(self):
+        g=self.cfg.get("win") or "740x570+50+80"
+        import re
+        m=re.match(r"(\d+)x(\d+)([+-]\d+)([+-]\d+)", g)
+        if not m: return "740x570+50+80"
+        w,h=int(m[1]),int(m[2]); x,y=int(m[3]),int(m[4])
+        vx=win32api.GetSystemMetrics(76); vy=win32api.GetSystemMetrics(77)
+        vw=win32api.GetSystemMetrics(78); vh=win32api.GetSystemMetrics(79)
+        if x<vx-40 or x>vx+vw-80 or y<vy-40 or y>vy+vh-80:  # off-screen -> keep size, reset pos
+            return f"{w}x{h}+50+80"
+        return f"{w}x{h}{m[3]}{m[4]}"
+
+    def _on_configure(self, ev):
+        if ev.widget is not self.root: return
+        if self._geomjob: self.root.after_cancel(self._geomjob)
+        self._geomjob=self.root.after(700, self._save_geom)
+
+    def _save_geom(self):
+        self._geomjob=None
+        try:
+            if self.root.state() in ("withdrawn","iconic"): return
+            self.cfg["win"]=self.root.geometry()
+            save("settings.json", self.cfg)
+        except Exception: pass
 
     def add_notice(self, e):
         if not eligible(e.get("kind","done")): return
@@ -267,10 +294,10 @@ class Panel:
         self.apply_btn.configure(state="normal" if self.draft!=self.cfg or self.login.get()!=self.saved_login else "disabled")
 
     def ok(self):
-        self.persist();self.root.withdraw()
+        self._save_geom(); self.persist();self.root.withdraw()
 
     def cancel(self):
-        self.draft=deepcopy(self.cfg)
+        self._save_geom(); self.draft=deepcopy(self.cfg)
         for s,v in self.switches.items(): v.set(enabled(self.cfg,s))
         self.login.set(self.saved_login);self.changed();self.refresh();self.root.withdraw()
 
