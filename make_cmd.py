@@ -7,7 +7,7 @@ See 使用说明.md for the Chinese instructions."""
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
-dist = root / "dist" / "AI工作台"
+dist = root / "dist" / "AIWorkbench"
 
 install = (
     "@echo off\r\n"

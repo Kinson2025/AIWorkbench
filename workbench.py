@@ -27,7 +27,7 @@ from notifications import SOURCES, KINDS, eligible, enabled
 ROOT = Path(__file__).resolve().parent
 FROZEN = getattr(sys,"frozen",False)
 BASE = Path(sys.executable).resolve().parent if FROZEN else ROOT
-DATA = Path(os.environ["LOCALAPPDATA"]) / "AI工作台"
+DATA = Path(os.environ["LOCALAPPDATA"]) / "AIWorkbench"
 DATA.mkdir(exist_ok=True)
 PLUGIN = Path(os.getenv("XDG_CONFIG_HOME", Path.home()/".config"))/"opencode/plugins/aiworkbench/tui.ts"
 
@@ -63,9 +63,9 @@ def install():
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     command = f'"{sys.executable}" --open "%1"' if FROZEN else f'"{pythonw}" "{Path(__file__).resolve()}" --open "%1"'
     for key, values in {
-        r"Software\Classes\aiworkbench":{"":"URL:AI工作台","URL Protocol":""},
+        r"Software\Classes\aiworkbench":{"":"URL:AI Workbench","URL Protocol":""},
         r"Software\Classes\aiworkbench\shell\open\command":{"":command},
-        r"Software\Classes\AppUserModelId\Local.AIWorkbench":{"DisplayName":"AI工作台"},
+        r"Software\Classes\AppUserModelId\Local.AIWorkbench":{"DisplayName":"AI Workbench"},
     }.items():
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER,key) as k:
             for name,val in values.items(): winreg.SetValueEx(k,name,0,winreg.REG_SZ,val)
@@ -143,7 +143,7 @@ class Panel:
         if changed:
             self.draft["windows"]=deepcopy(self.cfg["windows"]); save("settings.json",self.cfg)
         threading.Thread(target=self._poll_windows,daemon=True).start()
-        root.title("AI工作台"); root.geometry("740x570+50+80");root.minsize(590,460)
+        root.title("AI Workbench"); root.geometry("740x570+50+80");root.minsize(590,460)
         root.protocol("WM_DELETE_WINDOW",self.cancel)
         outer=ttk.Frame(root,padding=12);outer.pack(fill="both",expand=True)
         footer=ttk.Frame(outer);footer.pack(side="bottom",fill="x",pady=(10,0))
@@ -230,7 +230,7 @@ class Panel:
 
     def guard(self,fn):
         try: fn()
-        except Exception as e: messagebox.showerror("AI工作台",str(e),parent=self.root)
+        except Exception as e: messagebox.showerror("AI Workbench",str(e),parent=self.root)
 
     def button(self,frame,text,fn):
         ttk.Button(frame,text=text,command=lambda:self.guard(fn)).pack(side="left",padx=(0,5))
@@ -509,8 +509,8 @@ class Panel:
             elif l==wc.WM_RBUTTONUP:
                 menu=gui.CreatePopupMenu()
                 try:
-                    gui.AppendMenu(menu,wc.MF_STRING,1,"打开AI工作台")
-                    gui.AppendMenu(menu,wc.MF_STRING,2,"退出AI工作台")
+                    gui.AppendMenu(menu,wc.MF_STRING,1,"打开AI Workbench")
+                    gui.AppendMenu(menu,wc.MF_STRING,2,"退出AI Workbench")
                     try: gui.SetForegroundWindow(h)
                     except Exception: pass
                     x,y=gui.GetCursorPos()
@@ -524,7 +524,7 @@ class Panel:
         h=gui.CreateWindow(atom,"AIWorkbenchTray",0,0,0,0,0,0,0,cls.hInstance,None)
         self.icon=(h,1)
         gui.Shell_NotifyIcon(gui.NIM_ADD,(h,1,gui.NIF_ICON|gui.NIF_MESSAGE|gui.NIF_TIP,msg,
-             gui.LoadIcon(0,wc.IDI_APPLICATION),"AI工作台"))
+             gui.LoadIcon(0,wc.IDI_APPLICATION),"AI Workbench"))
         gui.PumpMessages()
 
     def show(self):
@@ -561,7 +561,7 @@ class Panel:
                 act=self.tray_q.get()
                 if act=="show": self.show()
                 elif act=="quit": self.root.destroy(); return
-            if not self.results.empty(): messagebox.showinfo("AI工作台",self.results.get(),parent=self.root)
+            if not self.results.empty(): messagebox.showinfo("AI Workbench",self.results.get(),parent=self.root)
             for path in sorted(DATA.glob("notify-*.json")):
                 e=read(path.name)
                 if e: self.add_notice(e)
@@ -610,5 +610,5 @@ if __name__=="__main__":
     try: main()
     except Exception as error:
         (DATA/"error.log").write_text(traceback.format_exc(), encoding="utf8")
-        if Path(sys.executable).stem.lower()=="pythonw": messagebox.showerror("AI工作台",str(error))
+        if Path(sys.executable).stem.lower()=="pythonw": messagebox.showerror("AI Workbench",str(error))
         else: raise
