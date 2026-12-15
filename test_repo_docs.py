@@ -33,6 +33,16 @@ class RepoDocs(unittest.TestCase):
         for name in ("docs/INSTALL.md", "docs/USAGE.md", "docs/CHANGELOG.md"):
             self.assertTrue((self.root / name).is_file(), name)
 
+    def test_build_exe_does_not_copy_root_scripts(self):
+        """C1: build_exe.ps1 must not reference root 安装.cmd/卸载.cmd (deleted in this branch)."""
+        text = (self.root / "build_exe.ps1").read_text(encoding="utf8")
+        self.assertNotIn("安装.cmd", text)
+        self.assertNotIn("卸载.cmd", text)
+
+    def test_usage_guide_not_at_root(self):
+        """I1: 使用说明.md should be deleted; content lives in docs/USAGE.md."""
+        self.assertFalse((self.root / "使用说明.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
