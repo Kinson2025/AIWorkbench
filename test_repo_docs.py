@@ -1,0 +1,25 @@
+import unittest
+from pathlib import Path
+import make_cmd
+
+
+class RepoDocs(unittest.TestCase):
+    root = Path(make_cmd.__file__).resolve().parent
+
+    def test_make_cmd_exposes_write_scripts(self):
+        self.assertTrue(hasattr(make_cmd, "write_scripts"))
+
+    def test_make_cmd_does_not_write_root_scripts(self):
+        self.assertFalse((self.root / "安装.cmd").exists())
+        self.assertFalse((self.root / "卸载.cmd").exists())
+
+    def test_requirements_declares_pywin32(self):
+        self.assertIn("pywin32", (self.root / "requirements.txt").read_text(encoding="utf8").lower())
+
+    def test_license_and_contributing_exist(self):
+        self.assertTrue((self.root / "LICENSE").is_file())
+        self.assertTrue((self.root / "CONTRIBUTING.md").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,13 +4,10 @@ Why ASCII: cmd.exe tokenizes on raw bytes, and Chinese (GBK) trail bytes fall in
 ASCII range, so Chinese inside a .bat breaks parsing. The exe is located with a
 wildcard so its name never appears in code. `start /wait` makes cmd block until the
 GUI-subsystem exe finishes, then we verify the registry key to report the real result.
-See 使用说明.md for Chinese instructions."""
+See docs/USAGE.md for Chinese instructions."""
 from pathlib import Path
 
-root = Path(__file__).resolve().parent
-dist = root / "dist" / "AIWorkbench"
-
-install = (
+INSTALL = (
     "@echo off\r\n"
     'cd /d "%~dp0"\r\n'
     'for %%F in ("%~dp0*.exe") do start "" /wait "%%F" --install\r\n'
@@ -23,7 +20,8 @@ install = (
     ")\r\n"
     "pause\r\n"
 )
-uninstall = (
+
+UNINSTALL = (
     "@echo off\r\n"
     'cd /d "%~dp0"\r\n'
     'for %%F in ("%~dp0*.exe") do start "" /wait "%%F" --uninstall\r\n'
@@ -36,9 +34,23 @@ uninstall = (
     "pause\r\n"
 )
 
-for folder in (root, dist):
-    if not folder.exists():
-        continue
-    (folder / "安装.cmd").write_bytes(install.encode("ascii"))
-    (folder / "卸载.cmd").write_bytes(uninstall.encode("ascii"))
-    print("wrote ASCII cmd to", folder)
+
+def write_scripts(folder):
+    """Write 安装.cmd and 卸载.cmd into the given folder."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "安装.cmd").write_bytes(INSTALL.encode("ascii"))
+    (folder / "卸载.cmd").write_bytes(UNINSTALL.encode("ascii"))
+
+
+def main():
+    root = Path(__file__).resolve().parent
+    dist = root / "dist" / "AIWorkbench"
+    if not dist.exists():
+        print("dist/AIWorkbench not found, skipping")
+        return
+    write_scripts(dist)
+    print("wrote ASCII cmd to", dist)
+
+
+if __name__ == "__main__":
+    main()
