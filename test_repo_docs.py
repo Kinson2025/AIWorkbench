@@ -20,6 +20,19 @@ class RepoDocs(unittest.TestCase):
         self.assertTrue((self.root / "LICENSE").is_file())
         self.assertTrue((self.root / "CONTRIBUTING.md").is_file())
 
+    def test_readme_has_github_sections(self):
+        text = (self.root / "README.md").read_text(encoding="utf8")
+        for needle in ("快速开始", "Releases", "docs/INSTALL.md", "docs/USAGE.md", "docs/screenshots/terminal.png"):
+            self.assertIn(needle, text)
+
+    def test_readme_does_not_require_author_dist_folder(self):
+        text = (self.root / "README.md").read_text(encoding="utf8")
+        self.assertNotIn("把整个 `dist\\AIWorkbench` 文件夹拷到目标电脑", text)
+
+    def test_docs_exist(self):
+        for name in ("docs/INSTALL.md", "docs/USAGE.md", "docs/CHANGELOG.md"):
+            self.assertTrue((self.root / name).is_file(), name)
+
 
 if __name__ == "__main__":
     unittest.main()

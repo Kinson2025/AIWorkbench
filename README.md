@@ -1,30 +1,110 @@
-# AI Workbench（Windows 11 / Python）
+# AI Workbench
 
-双击 `Start.cmd`。三个属性页共用底部按钮：**确定**保存后收进托盘，**应用**保存并留在窗口，**取消**或 **×** 撤销未应用设置并隐藏。托盘左键打开，右键菜单退出。删除历史、归位/套用布局、新增窗口等即时操作不受取消影响。
+> Windows 常驻托盘的 AI 开发工作台：OpenCode / Claude Code 通知回跳、终端与通用窗口布局管理、提示音自定义。
 
-* **终端**：OpenCode / Claude Code 的独立通知开关；四类通知分别为本轮完成、待授权、待回答、出错停止。关闭某个来源只静音且不弹窗，仍记录历史。历史表区分时间、来源、状态、终端和会话，可以多选删除、清空或双击回到原会话。重试和子任务完成不新增记录。
-* **终端窗口布局**：「设置布局」选一个终端、拖到想要的位置、回工作台点页内「确认」——**确认即保存**；「应用布局」把所有 Windows Terminal / WezTerm 窗口移到保存的布局（未设置过时为各显示器右下角）。勾选「自动套用」后，**新打开的终端窗口首次出现即自动套用**该布局（面板启动时已开着的终端不被挪动）；底部「取消」不会撤销已确认的布局。布局按各窗口所在显示器的工作区比例记录。
-* **工具**：通用窗口布局管理。「新增」从当前打开的窗口里选一个登记（也可在新增里「启动…」一个 exe 或任意文件/文件夹），记录其 进程/窗口类/标题 作为匹配身份，默认启动命令即该进程 exe。**双击条目=启动/显示**该窗口；**右键**可「修改启动路径…」（完整命令含参数，可浏览文件/文件夹）或「删除」。每条可「设置布局」（拖到想要位置后页内确认，确认即保存）与「应用布局」（套用到当前匹配窗口），顺序为先设置后应用。勾选「自动套用」后，该窗口**下次一出现就自动套用**保存的布局（只套首次，之后自由拖动不拉回）；一条匹配到多个未定位窗口时全部套用。最小化/全屏跳过。「截取窗口」对选中条目截图（未选中时弹选择）。`python workbench.py --capture <标题关键字>` / `--click X Y <标题关键字>` 按窗口客户区截图/点击。
-* **设置**：开机自启是当前用户的登录启动项；应用后生效，登录时隐藏到托盘，不启动终端或窗口。
+![Platform](https://img.shields.io/badge/platform-Windows-blue)
+![Python](https://img.shields.io/badge/python-3.12-green)
+![License](https://img.shields.io/badge/license-MIT-orange)
+![Version](https://img.shields.io/badge/version-v1.3-brightgreen)
 
-## 会话定位
+![终端页签](docs/screenshots/terminal.png)
 
-工作台接收 OpenCode V2 TUI 插件和 Claude Code hooks 的结构化事件，不需要绑定窗口。新通知携带单独的跳转凭据。OpenCode 每个 TUI 有独立邮箱，先选择正确客户端里的会话，再定位外层标签。Claude 在 SessionStart 将唯一标记加入会话标题，保持该标记以便找回原标签。
+---
 
-* Windows Terminal：使用 Windows UI Automation 按唯一标记选择原标签。需允许应用更新标签标题；每个 AI 客户端使用独立标签。
-* WezTerm：通过该实例的 mux socket 和 `WEZTERM_PANE` 定位，验证标记后调用 `wezterm cli activate-pane`，支持标签与分栏。需让 `wezterm.exe` 在 PATH 中。如果自定义标题或 Windows 前台策略阻止窗口确认/置前，会提示，而不会新开一份对话。
-* 其他终端可接收事件，但没有精确回跳适配。旧版通知未记录终端实例，不能精确回跳；原客户端退出或 OpenCode 插件重载后，旧实例的通知也不猜测新的目标。
+## 核心特性
 
-## 便携 exe（另一台 Win10 x64，免 Python）
+- **精准通知**：本轮完成、等待授权、等待回答、出错停止四类通知，自动区分 OpenCode 与 Claude Code 来源
+- **会话回跳**：点击通知直接回到发出请求的终端标签与会话，支持 Windows Terminal（UI Automation）和 WezTerm（mux socket）
+- **窗口布局**：为终端和任意窗口保存位置/大小，新窗口首次出现即自动套用
+- **通用窗口管理**：注册任意 exe/文件/文件夹，双击启动、右键修改路径、自动归位
+- **提示音系统**：6 种内置合成铃声 + 自定义 WAV + 试听
+- **DPI 自适应**：字体、行高、列宽跟随系统缩放，高 DPI 不截断
+- **持久记忆**：窗口大小/位置、列宽、通知历史、布局配置全部持久化
 
-在本机（有 Python+pywin32）运行 `powershell -File build_exe.ps1`，产物在 `dist\AIWorkbench\`（AIWorkbench.exe + _internal）。**把整个 `dist\AIWorkbench` 文件夹拷到目标电脑**即可，目标无需 Python/.NET。
+---
 
-目标电脑首次使用：`AIWorkbench.exe --install`（注册通知协议、OpenCode 插件、Claude hooks、可选自启），之后双击 `AIWorkbench.exe` 或加 `--tray` 静默启动。状态存于目标机 `%LOCALAPPDATA%\AIWorkbench`。便携包不含任何第三方程序；要启动某程序用「新增/启动…」或右键「修改启动路径」指向目标机上的 exe。
+## 快速开始
 
-注意：PyInstaller 无签名 exe 在部分 Win10 上可能触发 SmartScreen/杀软提示，选「仍要运行」或加白名单；onedir 比 onefile 更不易误报。
+### 方式一：下载便携包（推荐）
 
-## 安装及验证
+1. 前往 [Releases](https://github.com/Kinson2025/AIWorkbench/releases/latest) 下载 `AIWorkbench-v1.3-win-x64-portable.zip`
+2. 解压到任意目录
+3. 双击 `安装.cmd`
+4. 双击 `AIWorkbench.exe` 启动
 
-使用 Python 3.12（含 tkinter）、pywin32、Windows PowerShell，运行 `python workbench.py --install` 配置当前用户的通知协议、OpenCode 插件和 Claude hooks。状态继续保存在 `%LOCALAPPDATA%\AIWorkbench`，原配置和历史沿用。已开的 OpenCode 可 `/reload`；已开的 Claude 需重新进入以执行 SessionStart。Claude 的错误通知对应 `StopFailure`，提问对应 AskUserQuestion 或 MCP Elicitation，普通空闲不算提问。
+### 方式二：从源码构建
 
-`python -m unittest discover` 测试策略、路由、布局；`python acceptance.py` 在临时数据目录验证面板应用/取消、历史删除、独立通知开关。
+```bash
+git clone https://github.com/Kinson2025/AIWorkbench.git
+cd AIWorkbench
+pip install -r requirements.txt pyinstaller
+powershell -ExecutionPolicy Bypass -File build_exe.ps1
+```
+
+产物在 `dist\AIWorkbench\`，双击 `安装.cmd` 即可。
+
+### 方式三：Python 源码直接运行
+
+```bash
+git clone https://github.com/Kinson2025/AIWorkbench.git
+cd AIWorkbench
+pip install -r requirements.txt
+python workbench.py --install
+python workbench.py
+```
+
+> 装好后：已开着的 OpenCode 输入 `/reload`，Claude 重开一次会话，通知才会生效。
+
+---
+
+## 文档
+
+| 文档 | 说明 |
+|------|------|
+| [安装指南](docs/INSTALL.md) | 三种安装路径、SmartScreen 处理、卸载 |
+| [使用说明](docs/USAGE.md) | 三个页签详细操作、通知回跳机制、提示音、布局规则、FAQ |
+| [变更日志](docs/CHANGELOG.md) | v1.0 至 v1.3 的功能变化 |
+| [贡献指南](CONTRIBUTING.md) | 开发环境、测试、构建 |
+
+---
+
+## 通知与会话回跳
+
+工作台接收 OpenCode V2 TUI 插件和 Claude Code hooks 的结构化事件，不需要绑定窗口。新通知携带单独的跳转凭据，点击通知后：
+
+- **Windows Terminal**：通过 UI Automation 按唯一标记选择原标签
+- **WezTerm**：通过 mux socket 和 `WEZTERM_PANE` 定位，验证标记后调用 `wezterm cli activate-pane`
+- **其他终端**：可接收通知，但不支持精确回跳
+
+---
+
+## 界面预览
+
+| 终端 | 工具 | 设置 |
+|------|------|------|
+| ![终端](docs/screenshots/terminal.png) | ![工具](docs/screenshots/tools.png) | ![设置](docs/screenshots/settings.png) |
+
+---
+
+## 常见问题
+
+- **没收到通知？** 确认 OpenCode 已 `/reload`、Claude 已重开会话；检查 Windows 勿扰/通知设置未屏蔽"AI Workbench"。
+- **点通知没跳到原标签？** 该会话可能已关闭或标题被改；需保持默认标题标记。
+- **双击启动跑错？** 右键「修改启动路径」填完整命令（含参数），保存即生效。
+- **开机没自启？** 去「设置」页勾选「开机自启」并点「应用/确定」。
+- **SmartScreen 拦截？** 未签名 exe 可能触发提示，选「仍要运行」或加白名单。
+
+---
+
+## 开发与测试
+
+```bash
+python -m unittest discover
+python acceptance.py
+```
+
+---
+
+## 许可证
+
+[MIT](LICENSE)
