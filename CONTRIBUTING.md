@@ -1,12 +1,12 @@
-# 贡献指南
+# Contributing
 
-## 开发环境
+## Development Environment
 
-- Python 3.12（含 tkinter）
+- Python 3.12 (with tkinter)
 - Windows 10/11 x64
 - pywin32
 
-## 克隆与安装
+## Clone & Install
 
 ```bash
 git clone https://github.com/Kinson2025/AIWorkbench.git
@@ -14,30 +14,38 @@ cd AIWorkbench
 pip install -r requirements.txt
 ```
 
-## 运行源码
+## Run from Source
 
 ```bash
 python workbench.py --install
 python workbench.py
 ```
 
-## 测试
+## Testing
 
 ```bash
 python -m unittest discover
 python acceptance.py
 ```
 
-## 构建便携包
+## Building the Portable Package
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_exe.ps1
 ```
 
-产物在 `dist\AIWorkbench\`，包含 `AIWorkbench.exe`、`_internal\`、`安装.cmd` 和 `卸载.cmd`。
+Output is in `dist\AIWorkbench\`, containing `AIWorkbench.exe`, `_internal\`, `安装.cmd`, and `卸载.cmd`.
 
-## 提交规范
+## Regenerating Screenshots
 
-- 使用英文 commit message，中文功能说明放在正文。
-- 每个提交对应一个独立改动。
-- 提交前确保 `python -m unittest discover` 全部通过。
+```bash
+python tools/make_screenshots.py docs/screenshots
+```
+
+This creates three PNG files (`terminal.png`, `tools.png`, `settings.png`) using a temporary panel instance with sample data. No real project names or user paths are included.
+
+## Commit Convention
+
+- Use English commit messages.
+- Each commit should represent one independent change.
+- Ensure `python -m unittest discover` passes before committing.
