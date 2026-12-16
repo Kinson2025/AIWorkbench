@@ -1,35 +1,35 @@
-# 安装指南
+# Installation Guide
 
-## 方式一：下载便携包（推荐）
+## Option 1: Download Portable Package (recommended)
 
-适合不想装 Python 的用户。
+Best for users who don't want to install Python.
 
-1. 前往 [Releases](https://github.com/Kinson2025/AIWorkbench/releases/latest)
-2. 下载 `AIWorkbench-v1.3-win-x64-portable.zip`
-3. 解压到任意目录（推荐 `D:\Tools\AIWorkbench` 之类的短路径）
-4. 双击 **安装.cmd**
-5. 双击 **AIWorkbench.exe** 启动
+1. Go to [Releases](https://github.com/Kinson2025/AIWorkbench/releases/latest)
+2. Download `AIWorkbench-v1.3-win-x64-portable.zip`
+3. Extract to any directory (a short path like `D:\Tools\AIWorkbench` is recommended)
+4. Double-click **安装.cmd** (Install)
+5. Double-click **AIWorkbench.exe** to launch
 
-> 首次运行可能触发 SmartScreen，选「仍要运行」。如果杀毒软件拦截，将解压目录加入白名单。
+> First run may trigger Windows SmartScreen. Choose "More info" → "Run anyway". If your antivirus blocks it, add the folder to the whitelist.
 
-安装完成后：
-- 已开着的 **OpenCode** 输入 `/reload`
-- 已开着的 **Claude Code** 重开一次会话
+After installation:
+- Run `/reload` in any open **OpenCode** session
+- Restart any open **Claude Code** sessions
 
-通知才会生效。
+Notifications will then take effect.
 
-## 方式二：从源码构建便携包
+## Option 2: Build Portable Package from Source
 
-适合开发者或有 Python 环境的用户。
+Best for developers or users with a Python environment.
 
-### 环境要求
+### Requirements
 
 - Windows 10/11 x64
-- Python 3.12（含 tkinter）
+- Python 3.12 (with tkinter)
 - pywin32
 - PyInstaller
 
-### 步骤
+### Steps
 
 ```bash
 git clone https://github.com/Kinson2025/AIWorkbench.git
@@ -38,45 +38,45 @@ pip install -r requirements.txt pyinstaller
 powershell -ExecutionPolicy Bypass -File build_exe.ps1
 ```
 
-产物在 `dist\AIWorkbench\`，包含 `AIWorkbench.exe`、`_internal\`、`安装.cmd`、`卸载.cmd`。
+Output is in `dist\AIWorkbench\`, containing `AIWorkbench.exe`, `_internal\`, `安装.cmd`, and `卸载.cmd`.
 
-把整个 `dist\AIWorkbench` 文件夹拷到目标电脑即可。
+Copy the entire `dist\AIWorkbench` folder to the target machine.
 
-## 方式三：Python 源码直接运行
+## Option 3: Run from Python Source
 
-适合开发调试。
+Best for development and debugging.
 
 ```bash
 git clone https://github.com/Kinson2025/AIWorkbench.git
 cd AIWorkbench
 pip install -r requirements.txt
 python workbench.py --install
-python workbench.py          # 打开设置窗口
-python workbench.py --tray   # 静默进托盘
+python workbench.py          # open settings window
+python workbench.py --tray   # start silently in tray
 ```
 
-## 开机自启
+## Auto-Start at Login
 
-安装后打开设置窗口 → 「设置」页 → 勾选「开机自启（登录后隐藏到托盘）」→ 点「应用」或「确定」。
+After installation, open the settings window → **Settings** tab → check "Start at login (hide to tray)" → click **Apply** or **OK**.
 
-自启是当前用户的登录启动项，不需要管理员权限。
+This sets a per-user registry Run key. No admin privileges required.
 
-## 卸载
+## Uninstall
 
-双击便携包目录中的 **卸载.cmd**，或运行：
+Double-click **卸载.cmd** (Uninstall) in the portable package directory, or run:
 
 ```bash
 python workbench.py --uninstall
 ```
 
-卸载会清除：
-- 注册表协议 `aiworkbench:`
-- 开机自启项
-- OpenCode 插件
+This removes:
+- Registry protocol `aiworkbench:`
+- Auto-start entry
+- OpenCode plugin
 - Claude Code hooks
 
-**保留**：窗口布局、通知历史、提示音配置。之后可直接删除文件夹。
+**Preserved**: window layouts, notification history, sound configuration. You can then delete the folder.
 
-## 数据目录
+## Data Directory
 
-所有配置、历史、临时文件存于 `%LOCALAPPDATA%\AIWorkbench`，卸载不会删除。
+All configuration, history, and temporary files are stored in `%LOCALAPPDATA%\AIWorkbench`. Uninstalling does not delete this directory.
