@@ -126,6 +126,56 @@ How to use:
 
 ---
 
+## Skills Tab
+
+![Skills tab](screenshots/skills.png)
+
+List and toggle OpenCode skills for a chosen location.
+
+### Location & Refresh
+
+- The **位置** (Location) field selects which directory to query. Leave it blank for the service default (your user directory), or click **浏览…** (Browse) to pick a project folder.
+- **刷新** (Refresh) re-reads the list. Switching to this tab the first time also loads automatically.
+- The list is fetched from `opencode api get /api/skill`. A location the service hasn't touched returns empty on the first call, so the tool retries up to 3 times (~1s apart) before showing "no skills".
+- If OpenCode is not installed or the service is down, the status bar shows "未连接 OpenCode 服务" (not connected), the table clears, and the action buttons are disabled — nothing crashes.
+
+### Columns
+
+| Column | Meaning |
+|--------|---------|
+| ID | The skill id (operations act on this) |
+| 名称 (Name) | Display name; blank when same as ID |
+| 状态 (Status) | 已禁用 / 已启用 / 默认 / 已隐藏 — reflects **only the rule this tool manages**; a trailing `*` means an external rule for the same id also exists and may override |
+| 来源 (Source) | 内置 / 插件 / 用户全局 / 兼容目录 / 项目 / MCP / 未知 (inferred from path) |
+| 作用域 (Scope) | 用户 or 项目 |
+| 描述 (Description) | First line of the description |
+
+### Enable / Disable / Reset
+
+These write a single permission rule into the global `opencode.jsonc`, marked with a trailing `// aiworkbench` comment:
+
+- **禁用** (Disable) → `{"action":"skill","resource":"<id>","effect":"deny"}` — model cannot see or load the skill
+- **启用** (Enable) → same rule with `effect: "allow"`
+- **恢复默认** (Reset) → removes only the rule this tool wrote
+
+Guarantees:
+- The tool keeps at most one managed rule per skill id; re-toggling edits that line instead of appending.
+- Only this tool's marked rule is added/removed — external rules for the same id are never deleted.
+- The write is a minimal text edit: comments, key order, indentation, CRLF/LF, and BOM are preserved byte-for-byte (verified by a reversible disable→enable→reset round-trip).
+- A backup `opencode.jsonc.before-aiworkbench.json` is created before the first write; the write is atomic (temp + replace) and re-validated after, restoring the backup on any mismatch.
+- A preview dialog shows the exact rule before anything is written.
+
+### Other Actions
+
+- **打开 SKILL.md** (Open) / **在资源管理器中显示** (Reveal) — only enabled for skills backed by a real local file (built-in `skill://` sources have no file, so these are disabled).
+- **Double-click** a row opens its `SKILL.md`.
+- The **搜索** (Search) box filters by ID / name / description instantly.
+- Changes here take effect immediately and are **not** reverted by the bottom **取消** (Cancel).
+
+> Note: the status column reflects the rule this tool wrote, not the final effective result — `/api/skill` returns the registered set regardless of a `deny`, so the only way to confirm a disable truly took effect is to open a fresh OpenCode session and check the model no longer lists or loads that skill.
+
+---
+
 ## Session Jump-Back Mechanism
 
 The workbench receives structured events from the OpenCode V2 TUI plugin and Claude Code hooks. No window binding is required. Each notification carries a unique routing credential.

@@ -9,7 +9,7 @@ a = Analysis(
     hiddenimports=[
         'win32gui', 'win32api', 'win32con', 'win32process', 'win32ui', 'win32event',
         'win32com', 'win32com.client', 'pythoncom', 'pywintypes',
-        'claude_hook', 'windowreg', 'routes', 'notifications', 'integrations', 'windows', 'core',
+        'claude_hook', 'windowreg', 'routes', 'notifications', 'integrations', 'windows', 'core', 'skills',
     ],
     hookspath=[],
     hooksconfig={},

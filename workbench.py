@@ -21,6 +21,7 @@ import win32con as wc
 from core import normalized, position, session_link, notify_text
 import windows as win
 import sound
+import skills
 from routes import activate,terminal_rect
 from integrations import install_hooks, starts_at_login, set_autostart, remove_hooks
 from notifications import SOURCES, KINDS, eligible, enabled
@@ -168,8 +169,9 @@ class Panel:
         ttk.Button(footer,text="取消",command=self.cancel).pack(side="right",padx=6)
         ttk.Button(footer,text="确定",command=lambda:self.guard(self.ok)).pack(side="right")
         self.tabs=ttk.Notebook(outer);self.tabs.pack(fill="both",expand=True)
-        frame,project,settings_page=[ttk.Frame(self.tabs,padding=12) for _ in range(3)]
-        for page,name in zip((frame,project,settings_page),("终端","工具","设置")): self.tabs.add(page,text=name)
+        frame,project,skills_page,settings_page=[ttk.Frame(self.tabs,padding=12) for _ in range(4)]
+        for page,name in zip((frame,project,skills_page,settings_page),("终端","工具","Skills","设置")): self.tabs.add(page,text=name)
+        self._build_skills(skills_page)
         pg=ttk.LabelFrame(project,text="工具",padding=10);pg.pack(fill="x")
         a=ttk.Frame(pg); a.pack(anchor="w")
         self.button(a,"截取窗口",self.shot)
@@ -277,7 +279,7 @@ class Panel:
         # Persist user-dragged widths for non-stretch columns; skip stretch columns
         # (they follow window size) to avoid feedback loops.
         changed=False
-        for tree,key in ((self.list,"history"),(self.wlist,"wlist")):
+        for tree,key in ((self.list,"history"),(self.wlist,"wlist"),(self.skills,"skills")):
             cur=self._colw.setdefault(key,{})
             for col in tree["columns"]:
                 if tree.column(col,"stretch"): continue
@@ -598,6 +600,160 @@ class Panel:
         if self.recent and messagebox.askyesno("清空通知历史","仅清除工作台记录，不删除会话。继续？",parent=self.root):
             self.recent=[]; save("recent.json",[]); self.refresh()
 
+    # ---- skills (Skills page) ----
+    def _build_skills(self, page):
+        self.skill_q=queue.SimpleQueue()
+        self.skill_rows=[]; self.skill_view=[]
+        self._skill_lock=threading.Lock()
+        self._skill_busy=False; self._skill_loaded=False
+        loc=ttk.Frame(page);loc.pack(fill="x")
+        ttk.Label(loc,text="位置").pack(side="left")
+        self.skill_dir_var=tk.StringVar()
+        ttk.Entry(loc,textvariable=self.skill_dir_var).pack(side="left",fill="x",expand=True,padx=6)
+        self.button(loc,"浏览…",self.skill_browse)
+        ttk.Label(page,wraplength=540,foreground="#666",
+            text="禁用=模型看不见且拒绝加载；恢复默认=交回 OpenCode 自身规则；本页改动即时生效，不受底部「取消」影响。"
+            ).pack(anchor="w",pady=(4,6))
+        flt=ttk.Frame(page);flt.pack(fill="x",pady=(0,4))
+        ttk.Label(flt,text="搜索").pack(side="left")
+        self.skill_filter=tk.StringVar()
+        self.skill_filter.trace_add("write",lambda *a:self._refresh_skill_table())
+        ttk.Entry(flt,textvariable=self.skill_filter).pack(side="left",fill="x",expand=True,padx=6)
+        box=ttk.Frame(page);box.pack(fill="both",expand=True)
+        self.skills=ttk.Treeview(box,columns=("id","name","status","source","scope","desc"),show="headings",height=9,selectmode="browse")
+        for key,label,width in zip(self.skills["columns"],("ID","名称","状态","来源","作用域","描述"),
+                (self._cw("subagent-driven"),self._cw("名称"),self._cw("已禁用"),self._cw("用户全局"),self._cw("作用"),220)):
+            self.skills.heading(key,text=label);self.skills.column(key,width=width,minwidth=48,stretch=key=="desc")
+        self._apply_colw(self.skills,"skills")
+        sb=ttk.Scrollbar(box,orient="vertical",command=self.skills.yview);sb.pack(side="right",fill="y")
+        self.skills.configure(yscrollcommand=sb.set);self.skills.pack(fill="both",expand=True)
+        self.skills.tag_configure("alternate",background="#eef4fa")
+        self.skills.bind("<<TreeviewSelect>>",self.on_skill_select)
+        self.skills.bind("<Double-Button-1>",self.on_skill_double)
+        row=ttk.Frame(page);row.pack(anchor="w",pady=6)
+        def sbtn(text,fn):
+            b=ttk.Button(row,text=text,command=lambda:self.guard(fn));b.pack(side="left",padx=(0,5));return b
+        self.skill_enable_btn=sbtn("启用",lambda:self.skill_toggle("allow"))
+        self.skill_disable_btn=sbtn("禁用",lambda:self.skill_toggle("deny"))
+        self.skill_reset_btn=sbtn("恢复默认",lambda:self.skill_toggle(None))
+        self.skill_open_btn=sbtn("打开 SKILL.md",self.skill_open_md)
+        self.skill_reveal_btn=sbtn("在资源管理器中显示",self.skill_reveal)
+        self.button(row,"刷新",self.skill_refresh)
+        self.skill_status=ttk.Label(page,foreground="#666");self.skill_status.pack(anchor="w")
+        self.tabs.bind("<<NotebookTabChanged>>",self._on_tab_changed)
+
+    def _skill_buttons(self,state):
+        for b in (self.skill_enable_btn,self.skill_disable_btn,self.skill_reset_btn): b.configure(state=state)
+        self.on_skill_select()
+
+    def _read_config_text(self):
+        try:
+            with open(skills.config_path(),encoding="utf-8",newline="") as f: return f.read()
+        except OSError: return ""
+
+    def _on_tab_changed(self,_=None):
+        try:
+            if self.tabs.tab(self.tabs.select(),"text")=="Skills" and not self._skill_loaded:
+                self.skill_refresh()
+        except Exception: pass
+
+    def skill_browse(self):
+        p=filedialog.askdirectory(parent=self.root)
+        if p: self.skill_dir_var.set(os.path.normpath(p)); self.skill_refresh()
+
+    def skill_refresh(self):
+        if self._skill_busy: return
+        self._skill_busy=True
+        self.skill_status.config(text="正在读取 OpenCode 服务…")
+        directory=self.skill_dir_var.get().strip() or None
+        def worker():
+            try:
+                raw=skills.fetch_skills(directory)
+                text=self._read_config_text()
+                rows=skills.build_rows(raw,skills.load_cfg_dirs(text,directory),text)
+                self.skill_q.put(("ok",rows))
+            except Exception as e:
+                self.skill_q.put(("err",str(e)))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def _apply_skill_msg(self,msg):
+        if msg[0]=="ok":
+            self.skill_rows=msg[1]; self._skill_busy=False; self._skill_loaded=True
+            self._skill_buttons("normal"); self._refresh_skill_table()
+        else:
+            self.skill_rows=[]; self._skill_busy=False
+            self._refresh_skill_table(); self._skill_buttons("disabled")
+            self.skill_status.config(text=msg[1])
+
+    def _refresh_skill_table(self):
+        self.skills.delete(*self.skills.get_children())
+        flt=self.skill_filter.get().strip().lower()
+        self.skill_view=[r for r in self.skill_rows if not flt or flt in (r["id"]+" "+r["name"]+" "+r["desc"]).lower()]
+        for i,r in enumerate(self.skill_view):
+            self.skills.insert("","end",iid=str(i),values=(r["id"],r["name"],r["status"],r["source"],r["scope"],r["desc"]),tags=("alternate",) if i%2 else ())
+        dis=sum(1 for r in self.skill_rows if r["status"].startswith("已禁用"))
+        hid=sum(1 for r in self.skill_rows if r["status"].startswith("已隐藏"))
+        self.skill_status.config(text="共 %d 条 · 禁用 %d · 隐藏 %d · 刷新 %s"%(len(self.skill_rows),dis,hid,time.strftime("%H:%M:%S")))
+        self.on_skill_select()
+
+    def _skill_selected(self):
+        s=self.skills.selection()
+        return self.skill_view[int(s[0])] if s else None
+
+    def on_skill_select(self,_=None):
+        r=self._skill_selected()
+        ok=bool(r) and r["path"] and not r["path"].startswith("skill://")
+        st="normal" if ok else "disabled"
+        self.skill_open_btn.configure(state=st); self.skill_reveal_btn.configure(state=st)
+
+    def on_skill_double(self,ev):
+        row=self.skills.identify_row(ev.y)
+        if row: self.skills.selection_set(row)
+        self.guard(self.skill_open_md)
+
+    def skill_open_md(self):
+        r=self._skill_selected()
+        if not r: raise ValueError("请先选择一个 skill。")
+        p=r["path"]
+        if not p or p.startswith("skill://"): raise ValueError("内置来源，没有本地 SKILL.md 可打开。")
+        if not Path(p).is_file(): raise ValueError("文件不存在：%s"%p)
+        os.startfile(p)
+
+    def skill_reveal(self):
+        r=self._skill_selected()
+        if not r: raise ValueError("请先选择一个 skill。")
+        p=r["path"]
+        if not p or p.startswith("skill://"): raise ValueError("内置来源，没有本地文件。")
+        subprocess.Popen(["explorer.exe","/select,",os.path.normpath(p)],creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def skill_toggle(self,effect):
+        r=self._skill_selected()
+        if not r: raise ValueError("请先选择一个 skill。")
+        path=skills.config_path(); text=self._read_config_text()
+        if not text.strip(): raise ValueError("未找到或无法读取 OpenCode 全局配置：%s"%path)
+        new,diff,changed=skills.plan_toggle(text,r["id"],effect)
+        if not changed:
+            messagebox.showinfo("AI Workbench","无需改动。",parent=self.root); return
+        if not messagebox.askyesno("确认修改全局配置","目标文件：%s\n\n%s\n\n确认写入？"%(path,diff),parent=self.root): return
+        with self._skill_lock:
+            text=self._read_config_text()
+            new,diff,changed=skills.plan_toggle(text,r["id"],effect)
+            if not changed: self._after_skill_change(); return
+            backup=path.with_name(path.name+".before-aiworkbench.json")
+            if path.exists() and not backup.exists(): shutil.copy2(path,backup)
+            tmp=path.with_name(path.name+".aiworkbench.tmp")
+            with open(tmp,"w",encoding="utf-8",newline="") as f: f.write(new)
+            tmp.replace(path)
+            expect=None if effect is None else effect
+            if skills.managed_rule(self._read_config_text(),r["id"])["effect"]!=expect:
+                with open(path,"w",encoding="utf-8",newline="") as f: f.write(text)
+                raise ValueError("写入校验失败，已还原原配置。")
+        skills.reload_opencode()
+        self._after_skill_change()
+
+    def _after_skill_change(self):
+        self.root.after(1200,self.skill_refresh)
+
     def tray(self):
         # The tray HWND + its message pump live on a dedicated Python thread.
         # Running the WNDPROC inside Tk's pump re-enters Tcl and crashes the GIL.
@@ -667,6 +823,7 @@ class Panel:
                 if act=="show": self.show()
                 elif act=="quit": self._save_geom(); self.root.destroy(); return
             if not self.results.empty(): messagebox.showinfo("AI Workbench",self.results.get(),parent=self.root)
+            while not self.skill_q.empty(): self._apply_skill_msg(self.skill_q.get())
             for path in sorted(DATA.glob("notify-*.json")):
                 e=read(path.name)
                 if e: self.add_notice(e)

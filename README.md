@@ -20,6 +20,7 @@
 - **Window Layout Management** — Save and auto-apply positions/sizes for terminals and arbitrary windows; new windows snap into place on first appearance
 - **Universal Window Registry** — Register any exe, file, or folder; double-click to launch, right-click to edit the launch path
 - **Notification Sounds** — 6 built-in synthesized chimes + custom WAV support + preview
+- **Skills Manager** — List OpenCode skills by location, enable/disable/reset via permission rules, no file edits
 - **DPI-Aware** — Fonts, row heights, and column widths scale with system DPI; no text clipping
 - **Persistent Memory** — Window size/position, column widths, notification history, and layout configs all survive restarts
 
@@ -80,11 +81,20 @@ The workbench receives structured events from the OpenCode V2 TUI plugin and Cla
 
 ---
 
+## Skills Manager
+
+The **Skills** tab lists the skills OpenCode exposes for a chosen location (leave blank for the user directory, or point it at a project). Each row shows the skill's source (built-in / plugin / user-global / compat / project / MCP) and the enable/disable state that *this tool* manages.
+
+- **Disable** writes a `{"action":"skill","resource":"<id>","effect":"deny"}` rule into the global `opencode.jsonc` `permissions` array — the model can no longer see or load that skill.
+- **Enable** writes an `allow` rule; **Reset** removes the rule this tool added, handing control back to OpenCode's own rules.
+- Only the tool's own rule (marked with a trailing `// aiworkbench` comment) is ever touched. Comments, key order, indentation, line endings, and BOM in your config are preserved byte-for-byte; a `.before-aiworkbench.json` backup is written on first change.
+- Changes take effect immediately (the tool calls `opencode reload`) and are **not** reverted by the bottom Cancel — same semantics as deleting history or applying a layout.
+
 ## Screenshots
 
-| Terminal | Tools | Settings |
-|----------|-------|----------|
-| ![Terminal](docs/screenshots/terminal.png) | ![Tools](docs/screenshots/tools.png) | ![Settings](docs/screenshots/settings.png) |
+| Terminal | Tools | Skills | Settings |
+|----------|-------|--------|----------|
+| ![Terminal](docs/screenshots/terminal.png) | ![Tools](docs/screenshots/tools.png) | ![Skills](docs/screenshots/skills.png) | ![Settings](docs/screenshots/settings.png) |
 
 ---
 
