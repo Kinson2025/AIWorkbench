@@ -175,23 +175,24 @@ class Panel:
         pg=ttk.LabelFrame(project,text="工具",padding=10);pg.pack(fill="x")
         a=ttk.Frame(pg); a.pack(anchor="w")
         self.button(a,"截取窗口",self.shot)
+        self.status=ttk.Label(project);self.status.pack(side="bottom",anchor="w")
         wl=ttk.LabelFrame(project,text="窗口布局",padding=10);wl.pack(fill="both",expand=True,pady=10)
         self.wlist=ttk.Treeview(wl,columns=("name","match","auto"),show="headings",height=5,selectmode="browse")
         for key,label,width in zip(self.wlist["columns"],("名称","匹配","自动"),(self._cw("名称"),260,self._cw("自动"))):
             self.wlist.heading(key,text=label);self.wlist.column(key,width=width,minwidth=40,stretch=key=="match")
         self._apply_colw(self.wlist,"wlist")
-        self.wlist.pack(fill="both",expand=True)
+        wb=ttk.Frame(wl);wb.pack(side="bottom",anchor="w",pady=4)
+        self.wlist.pack(side="top",fill="both",expand=True)
         self.wlist.bind("<<TreeviewSelect>>",self.on_wselect)
         self.wlist.bind("<Double-Button-1>",self.on_wdouble)
         self.wlist.bind("<Button-3>",self.on_wright)
-        wb=ttk.Frame(wl);wb.pack(anchor="w",pady=4)
         self.button(wb,"新增",self.add_window)
         self.button(wb,"设置布局",self.set_layout)
         self.button(wb,"应用布局",self.apply_layout)
         self.button(wb,"删除",self.del_window)
         self.auto_var=tk.BooleanVar()
         ttk.Checkbutton(wb,text="自动套用",variable=self.auto_var,command=self.toggle_auto).pack(side="left",padx=8)
-        self.proj_bar=ttk.Frame(project,padding=6);self.proj_bar.pack(fill="x");self.proj_bar.pack_forget()
+        self.proj_bar=ttk.Frame(project,padding=6);self.proj_bar.pack_forget()
         self.proj_label=ttk.Label(self.proj_bar,wraplength=470);self.proj_label.pack(side="left",fill="x",expand=True)
         ttk.Button(self.proj_bar,text="确认",command=lambda:self.guard(self.confirm_proj)).pack(side="right")
         ttk.Button(self.proj_bar,text="取消",command=self.cancel_proj).pack(side="right",padx=4)
@@ -237,7 +238,6 @@ class Panel:
         self.button(actions,"删除选中",self.delete_selected)
         self.button(actions,"清空历史",self.clear_history)
         self.refresh()
-        self.status=ttk.Label(project);self.status.pack(anchor="w")
         self.changed()
         self._geomjob=None
         root.bind("<Configure>", self._on_configure)
@@ -475,7 +475,7 @@ class Panel:
         if not hs: raise ValueError("「%s」当前未打开，请先打开它。"%e["name"])
         self._proj_hwnd=hs[0]
         self.proj_label.config(text="把「%s」拖到想要的位置，然后点「确认」。"%e["name"])
-        self.proj_bar.pack(fill="x",before=self.status)
+        self.proj_bar.pack(side="bottom",fill="x")
 
     def confirm_proj(self):
         h=getattr(self,"_proj_hwnd",0); e=self.sel_entry()
@@ -606,31 +606,21 @@ class Panel:
         self.skill_rows=[]; self.skill_view=[]
         self._skill_lock=threading.Lock()
         self._skill_busy=False; self._skill_loaded=False
-        loc=ttk.Frame(page);loc.pack(fill="x")
+        loc=ttk.Frame(page);loc.pack(side="top",fill="x")
         ttk.Label(loc,text="位置").pack(side="left")
         self.skill_dir_var=tk.StringVar()
         ttk.Entry(loc,textvariable=self.skill_dir_var).pack(side="left",fill="x",expand=True,padx=6)
         self.button(loc,"浏览…",self.skill_browse)
         ttk.Label(page,wraplength=540,foreground="#666",
-            text="禁用=模型看不见且拒绝加载；恢复默认=交回 OpenCode 自身规则；本页改动即时生效，不受底部「取消」影响。"
-            ).pack(anchor="w",pady=(4,6))
-        flt=ttk.Frame(page);flt.pack(fill="x",pady=(0,4))
+            text="禁用=模型看不见且拒绝加载；恢复默认=交回 OpenCode 自身规则；本页改动即时生效，不受底部「取消」影响。按住 Ctrl/Shift 可多选后批量启用/禁用/恢复。"
+            ).pack(side="top",anchor="w",pady=(4,6))
+        flt=ttk.Frame(page);flt.pack(side="top",fill="x",pady=(0,4))
         ttk.Label(flt,text="搜索").pack(side="left")
         self.skill_filter=tk.StringVar()
         self.skill_filter.trace_add("write",lambda *a:self._refresh_skill_table())
         ttk.Entry(flt,textvariable=self.skill_filter).pack(side="left",fill="x",expand=True,padx=6)
-        box=ttk.Frame(page);box.pack(fill="both",expand=True)
-        self.skills=ttk.Treeview(box,columns=("id","name","status","source","scope","desc"),show="headings",height=9,selectmode="browse")
-        for key,label,width in zip(self.skills["columns"],("ID","名称","状态","来源","作用域","描述"),
-                (self._cw("subagent-driven"),self._cw("名称"),self._cw("已禁用"),self._cw("用户全局"),self._cw("作用"),220)):
-            self.skills.heading(key,text=label);self.skills.column(key,width=width,minwidth=48,stretch=key=="desc")
-        self._apply_colw(self.skills,"skills")
-        sb=ttk.Scrollbar(box,orient="vertical",command=self.skills.yview);sb.pack(side="right",fill="y")
-        self.skills.configure(yscrollcommand=sb.set);self.skills.pack(fill="both",expand=True)
-        self.skills.tag_configure("alternate",background="#eef4fa")
-        self.skills.bind("<<TreeviewSelect>>",self.on_skill_select)
-        self.skills.bind("<Double-Button-1>",self.on_skill_double)
-        row=ttk.Frame(page);row.pack(anchor="w",pady=6)
+        self.skill_status=ttk.Label(page,foreground="#666");self.skill_status.pack(side="bottom",anchor="w")
+        row=ttk.Frame(page);row.pack(side="bottom",anchor="w",pady=6)
         def sbtn(text,fn):
             b=ttk.Button(row,text=text,command=lambda:self.guard(fn));b.pack(side="left",padx=(0,5));return b
         self.skill_enable_btn=sbtn("启用",lambda:self.skill_toggle("allow"))
@@ -639,7 +629,17 @@ class Panel:
         self.skill_open_btn=sbtn("打开 SKILL.md",self.skill_open_md)
         self.skill_reveal_btn=sbtn("在资源管理器中显示",self.skill_reveal)
         self.button(row,"刷新",self.skill_refresh)
-        self.skill_status=ttk.Label(page,foreground="#666");self.skill_status.pack(anchor="w")
+        box=ttk.Frame(page);box.pack(side="top",fill="both",expand=True)
+        self.skills=ttk.Treeview(box,columns=("id","name","status","source","scope","desc"),show="headings",height=9,selectmode="extended")
+        for key,label,width in zip(self.skills["columns"],("ID","名称","状态","来源","作用域","描述"),
+                (self._cw("subagent-driven"),self._cw("名称"),self._cw("已禁用"),self._cw("用户全局"),self._cw("作用"),220)):
+            self.skills.heading(key,text=label);self.skills.column(key,width=width,minwidth=48,stretch=key=="desc")
+        self._apply_colw(self.skills,"skills")
+        sb=ttk.Scrollbar(box,orient="vertical",command=self.skills.yview);sb.pack(side="right",fill="y")
+        self.skills.configure(yscrollcommand=sb.set);self.skills.pack(side="left",fill="both",expand=True)
+        self.skills.tag_configure("alternate",background="#eef4fa")
+        self.skills.bind("<<TreeviewSelect>>",self.on_skill_select)
+        self.skills.bind("<Double-Button-1>",self.on_skill_double)
         self.tabs.bind("<<NotebookTabChanged>>",self._on_tab_changed)
 
     def _skill_buttons(self,state):
@@ -700,9 +700,13 @@ class Panel:
         s=self.skills.selection()
         return self.skill_view[int(s[0])] if s else None
 
+    def _skill_selected_rows(self):
+        return [self.skill_view[int(i)] for i in self.skills.selection() if int(i)<len(self.skill_view)]
+
     def on_skill_select(self,_=None):
-        r=self._skill_selected()
-        ok=bool(r) and r["path"] and not r["path"].startswith("skill://")
+        rows=self._skill_selected_rows()
+        one=rows[0] if len(rows)==1 else None
+        ok=bool(one) and one["path"] and not one["path"].startswith("skill://")
         st="normal" if ok else "disabled"
         self.skill_open_btn.configure(state=st); self.skill_reveal_btn.configure(state=st)
 
@@ -727,17 +731,19 @@ class Panel:
         subprocess.Popen(["explorer.exe","/select,",os.path.normpath(p)],creationflags=subprocess.CREATE_NO_WINDOW)
 
     def skill_toggle(self,effect):
-        r=self._skill_selected()
-        if not r: raise ValueError("请先选择一个 skill。")
+        rows=self._skill_selected_rows()
+        if not rows: raise ValueError("请先选择至少一个 skill。")
         path=skills.config_path(); text=self._read_config_text()
         if not text.strip(): raise ValueError("未找到或无法读取 OpenCode 全局配置：%s"%path)
-        new,diff,changed=skills.plan_toggle(text,r["id"],effect)
+        ops=[(r["id"],effect) for r in rows]
+        new,diffs,changed=skills.apply_toggles(text,ops)
         if not changed:
-            messagebox.showinfo("AI Workbench","无需改动。",parent=self.root); return
-        if not messagebox.askyesno("确认修改全局配置","目标文件：%s\n\n%s\n\n确认写入？"%(path,diff),parent=self.root): return
+            messagebox.showinfo("AI Workbench","所选 skill 均无需改动。",parent=self.root); return
+        preview="\n".join("· "+d for _,_,d in diffs)
+        if not messagebox.askyesno("确认修改全局配置","目标文件：%s\n\n将对 %d 个 skill 写入规则：\n\n%s\n\n确认写入？"%(path,len(diffs),preview),parent=self.root): return
         with self._skill_lock:
             text=self._read_config_text()
-            new,diff,changed=skills.plan_toggle(text,r["id"],effect)
+            new,diffs,changed=skills.apply_toggles(text,ops)
             if not changed: self._after_skill_change(); return
             backup=path.with_name(path.name+".before-aiworkbench.json")
             if path.exists() and not backup.exists(): shutil.copy2(path,backup)
@@ -745,7 +751,8 @@ class Panel:
             with open(tmp,"w",encoding="utf-8",newline="") as f: f.write(new)
             tmp.replace(path)
             expect=None if effect is None else effect
-            if skills.managed_rule(self._read_config_text(),r["id"])["effect"]!=expect:
+            after=self._read_config_text()
+            if any(skills.managed_rule(after,sid)["effect"]!=expect for sid,_ in ops):
                 with open(path,"w",encoding="utf-8",newline="") as f: f.write(text)
                 raise ValueError("写入校验失败，已还原原配置。")
         skills.reload_opencode()

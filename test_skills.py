@@ -301,5 +301,51 @@ class BuildRows(unittest.TestCase):
         self.assertEqual(rows[0]["status"], "默认*")
 
 
+class ApplyToggles(unittest.TestCase):
+    def test_batch_disable(self):
+        ops = [("a", "deny"), ("b", "deny"), ("c", "deny")]
+        new, diffs, changed = skills.apply_toggles(BASE_LF, ops)
+        self.assertTrue(changed)
+        self.assertEqual(len(diffs), 3)
+        cfg = skills.read_jsonc(new)
+        for sid in ("a", "b", "c"):
+            self.assertTrue(any(p.get("resource") == sid and p["effect"] == "deny" for p in cfg["permissions"]))
+
+    def test_batch_mixed_effects(self):
+        new, _, _ = skills.apply_toggles(BASE_LF, [("a", "deny"), ("b", "allow")])
+        self.assertEqual(skills.managed_rule(new, "a")["effect"], "deny")
+        self.assertEqual(skills.managed_rule(new, "b")["effect"], "allow")
+
+    def test_batch_restore_removes_only_managed(self):
+        new, _, _ = skills.apply_toggles(BASE_LF, [("a", "deny"), ("b", "allow")])
+        restored, diffs, changed = skills.apply_toggles(new, [("a", None), ("b", None)])
+        self.assertTrue(changed)
+        self.assertEqual(len(diffs), 2)
+        self.assertEqual(skills.read_jsonc(restored)["permissions"], skills.read_jsonc(BASE_LF)["permissions"])
+
+    def test_partial_noop_reports_only_changed(self):
+        new, _, _ = skills.apply_toggles(BASE_LF, [("a", "deny")])
+        # a already deny (no change), b becomes deny (change)
+        out, diffs, changed = skills.apply_toggles(new, [("a", "deny"), ("b", "deny")])
+        self.assertTrue(changed)
+        self.assertEqual([sid for sid, _, _ in diffs], ["b"])
+
+    def test_batch_roundtrip_byte_identical(self):
+        ops = [("a", "deny"), ("b", "allow"), ("c", "deny")]
+        new, _, _ = skills.apply_toggles(BASE_LF, ops)
+        back, _, _ = skills.apply_toggles(new, [("a", None), ("b", None), ("c", None)])
+        self.assertEqual(back, BASE_LF)
+
+    def test_sequential_insert_into_created_array(self):
+        # regression: second/third managed rule must not corrupt the array-open comment line
+        base = '{\n  "$schema": "s"\n}\n'
+        new, _, _ = skills.apply_toggles(base, [("a", "deny"), ("b", "deny"), ("c", "deny")])
+        cfg = skills.read_jsonc(new)  # must parse
+        self.assertEqual([p["resource"] for p in cfg["permissions"]], ["c", "b", "a"])
+        self.assertEqual(new.count(skills.MARKER + "-arr"), 1)
+        back, _, _ = skills.apply_toggles(new, [("a", None), ("b", None), ("c", None)])
+        self.assertEqual(back, base)
+
+
 if __name__ == "__main__":
     unittest.main()

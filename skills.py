@@ -221,15 +221,14 @@ def _insert_rule(text, skill_id, effect):
                  + nl + ind + "],")
         return text[:openb + 1] + block + text[openb + 1:]
     open_i, close_i = span
-    inner = text[open_i + 1:close_i]
-    has_elements = inner.strip() != ""
+    inner_masked = masked[open_i + 1:close_i]
+    has_elements = inner_masked.strip() != ""
     if has_elements:
         first = open_i + 1
-        while first < close_i and text[first] in " \t\r\n":
+        while first < close_i and masked[first] in " \t\r\n":
             first += 1
         _, body = _line_of(text, first)
-        added = nl + body + rule + ", // " + MARKER
-        return text[:open_i + 1] + added + inner + text[close_i:]
+        return text[:first] + rule + ", // " + MARKER + nl + body + text[first:]
     perm_ls, perm_indent = _line_of(text, open_i)
     body = perm_indent + "  "
     new_inner = nl + body + rule + " // " + MARKER + nl + perm_indent
@@ -252,30 +251,36 @@ def _remove_rule(text, skill_id):
     idx = _managed_line_index(text, skill_id)
     del lines[idx]
     text = "".join(lines)
-    # If the array we created is now empty, remove the whole block too.
     masked = _mask(text)
     span = _permissions_span(masked)
-    if span is not None:
-        open_i, close_i = span
-        if masked[open_i + 1:close_i].strip() == "":
-            line_start = text.rfind("\n", 0, open_i) + 1
-            line_end = text.find("\n", open_i)
-            if line_end < 0:
-                line_end = len(text)
-            arr_line = text[line_start:line_end]
-            if MARKER + "-arr" in arr_line:
-                start = line_start
-                end = close_i + 1
-                if end < len(text) and text[end] == ",":
-                    end += 1
-                if end < len(text) and text[end] in "\r":
-                    end += 1
-                if end < len(text) and text[end] == "\n":
-                    end += 1
-                return text[:start] + text[end:]
-            # Not our array: if it is now whitespace-only (no comments), collapse to [].
-            if text[open_i + 1:close_i].strip() == "":
-                return text[:open_i + 1] + text[close_i:]
+    if span is None:
+        return text
+    open_i, close_i = span
+    if masked[open_i + 1:close_i].strip() == "":
+        line_start = text.rfind("\n", 0, open_i) + 1
+        line_end = text.find("\n", open_i)
+        if line_end < 0:
+            line_end = len(text)
+        arr_line = text[line_start:line_end]
+        if MARKER + "-arr" in arr_line:
+            end = close_i + 1
+            if end < len(text) and text[end] == ",":
+                end += 1
+            if end < len(text) and text[end] in "\r":
+                end += 1
+            if end < len(text) and text[end] == "\n":
+                end += 1
+            return text[:line_start] + text[end:]
+        # Not our array: collapse to [] only if truly empty (no elements, no comments).
+        if text[open_i + 1:close_i].strip() == "":
+            return text[:open_i + 1] + text[close_i:]
+        return text
+    # Array still has elements: drop a dangling trailing comma before ] if present.
+    p = close_i - 1
+    while p > open_i and masked[p] in " \t\r\n":
+        p -= 1
+    if masked[p] == ",":
+        return text[:p] + text[p + 1:]
     return text
 
 
@@ -303,6 +308,17 @@ def plan_toggle(text, skill_id, effect):
 
     new = _insert_rule(text, skill_id, effect)
     return new, "新增规则：\n  " + _rule_json(skill_id, effect) + " // " + MARKER, True
+
+
+def apply_toggles(text, ops):
+    """Apply a batch of (skill_id, effect) toggles sequentially to one config text.
+    Returns (new_text, diffs, changed); diffs is [(skill_id, effect, diff_text), ...]."""
+    diffs = []
+    for sid, effect in ops:
+        text, diff, changed = plan_toggle(text, sid, effect)
+        if changed:
+            diffs.append((sid, effect, diff))
+    return text, diffs, bool(diffs)
 
 
 # ---- OpenCode service access (subprocess only, no tkinter) ----
