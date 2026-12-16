@@ -22,7 +22,12 @@ class RepoDocs(unittest.TestCase):
 
     def test_readme_has_github_sections(self):
         text = (self.root / "README.md").read_text(encoding="utf8")
-        for needle in ("快速开始", "Releases", "docs/INSTALL.md", "docs/USAGE.md", "docs/screenshots/terminal.png"):
+        for needle in ("Quick Start", "Releases", "docs/INSTALL.md", "docs/USAGE.md", "docs/screenshots/terminal.png"):
+            self.assertIn(needle, text)
+
+    def test_readme_is_english(self):
+        text = (self.root / "README.md").read_text(encoding="utf8")
+        for needle in ("Features", "Documentation", "FAQ", "License"):
             self.assertIn(needle, text)
 
     def test_readme_does_not_require_author_dist_folder(self):
