@@ -1,173 +1,177 @@
-# 使用说明
+# User Guide
 
-## 启动与托盘
+> The application UI is in Chinese. This guide explains each feature in English.
 
-- 双击 `AIWorkbench.exe` 或 `python workbench.py` 打开设置窗口
-- 加 `--tray` 参数静默启动到托盘
-- 托盘左键 = 打开设置窗口；右键 = 打开 / 退出
-- 关闭设置窗口不会退出程序，它继续驻留托盘
+## Launch & Tray
 
-## 底部按钮
+- Double-click `AIWorkbench.exe` or run `python workbench.py` to open the settings window
+- Add `--tray` to start silently in the system tray
+- **Left-click** tray icon = open settings window
+- **Right-click** tray icon = open / quit
+- Closing the settings window does not quit the app — it stays in the tray
 
-| 按钮 | 作用 |
-|------|------|
-| **确定** | 保存所有设置，窗口收进托盘 |
-| **应用** | 保存所有设置，留在窗口 |
-| **取消 / ×** | 放弃未保存的改动，窗口隐藏 |
+## Bottom Buttons
 
-> 删除历史、归位/套用布局、新增窗口等即时操作不受取消影响。
+| Button | Action |
+|--------|--------|
+| **确定** (OK) | Save all settings, hide to tray |
+| **应用** (Apply) | Save all settings, keep window open |
+| **取消** (Cancel) / **×** | Discard unsaved changes, hide window |
 
----
-
-## 终端页签
-
-![终端页签](screenshots/terminal.png)
-
-### 通知开关
-
-两行独立开关：
-- `OpenCode ☑ 开启通知`
-- `Claude Code ☑ 开启通知`
-
-关闭某个来源 = 静音且不弹窗，但仍记录历史。
-
-### 四类通知
-
-| 类型 | 触发条件 |
-|------|----------|
-| 本轮完成 | OpenCode `session.execution.succeeded` / Claude `Stop` |
-| 等待授权 | OpenCode `permission.asked` / Claude `PermissionRequest` |
-| 等待回答 | OpenCode `form.created` / Claude `AskUserQuestion` / `Elicitation` |
-| 出错停止 | OpenCode `session.execution.failed` / Claude `StopFailure` |
-
-自动重试和子任务完成不新增记录。
-
-### 通知历史
-
-- 时间、来源、状态、终端、项目/会话五列
-- 双击 = 回到原会话（自动切到对应终端标签）
-- 可多选删除、清空
-- 列宽可拖动，自动记忆
-
-### 终端窗口布局
-
-1. 点「设置布局」→ 选一个终端 → 拖到想要的位置 → 回工作台点页内「确认」（确认即保存）
-2. 点「应用布局」→ 所有 Windows Terminal / WezTerm 窗口移到保存的布局
-3. 勾选「自动套用」→ 新打开的终端窗口首次出现即自动套用该布局
-
-> 未设置过布局时，默认各显示器右下角。面板启动时已开着的终端不被挪动。
+> Immediate actions (delete history, apply layout, add window) are not affected by Cancel.
 
 ---
 
-## 工具页签
+## Terminal Tab
 
-![工具页签](screenshots/tools.png)
+![Terminal tab](screenshots/terminal.png)
 
-通用窗口布局管理。
+### Notification Toggles
 
-### 新增窗口
+Two independent switches:
+- `OpenCode ☑ 开启通知` (Enable notifications)
+- `Claude Code ☑ 开启通知` (Enable notifications)
 
-点「新增」→ 从当前打开的窗口里选一个登记。也可点「启动…」选一个 exe 或任意文件/文件夹。
+Turning off a source = silent + no popup, but history is still recorded.
 
-登记后记录：进程 / 窗口类 / 标题 作为匹配身份。
+### Four Notification Types
 
-### 操作
+| Type | Trigger |
+|------|---------|
+| 本轮完成 (Task Done) | OpenCode `session.execution.succeeded` / Claude `Stop` |
+| 等待授权 (Permission) | OpenCode `permission.asked` / Claude `PermissionRequest` |
+| 等待回答 (Question) | OpenCode `form.created` / Claude `AskUserQuestion` / `Elicitation` |
+| 出错停止 (Error) | OpenCode `session.execution.failed` / Claude `StopFailure` |
 
-| 操作 | 效果 |
-|------|------|
-| **双击条目** | 启动 / 显示该窗口 |
-| **右键** | 修改启动路径… / 删除 |
-| **设置布局** | 选窗口 → 拖到想要位置 → 页内确认 |
-| **应用布局** | 套用到当前匹配窗口 |
-| **自动套用** | 该窗口下次一出现就自动摆好（只套首次） |
-| **截取窗口** | 对选中条目截客户区图 |
+Auto-retries and subagent completions do not create new entries.
 
-### 命令行截图与点击
+### Notification History
+
+- Five columns: Time, Source, Status, Terminal, Project/Session
+- **Double-click** a row = jump back to the original session
+- Multi-select delete and clear-all supported
+- Column widths are draggable and auto-persisted
+
+### Terminal Window Layout
+
+1. Click **设置布局** (Set Layout) → select a terminal → drag it to the desired position → click **确认** (Confirm) in the panel (confirm = save)
+2. Click **应用布局** (Apply Layout) → all Windows Terminal / WezTerm windows move to the saved layout
+3. Check **自动套用** (Auto-apply) → newly opened terminals snap into place on first appearance
+
+> Default layout (before any save): bottom-right corner of each monitor. Terminals already open when the panel starts are not moved.
+
+---
+
+## Tools Tab
+
+![Tools tab](screenshots/tools.png)
+
+Universal window layout management.
+
+### Adding a Window
+
+Click **新增** (Add) → select from currently open windows, or click **启动…** (Launch…) to pick an exe, file, or folder.
+
+After registration, the entry records: process / window class / title as the match identity.
+
+### Operations
+
+| Action | Effect |
+|--------|--------|
+| **Double-click entry** | Launch / show the window |
+| **Right-click** | Edit launch path… / Delete |
+| **设置布局** (Set Layout) | Select window → drag to position → confirm in panel |
+| **应用布局** (Apply Layout) | Apply layout to current matching windows |
+| **自动套用** (Auto-apply) | Window snaps into place next time it appears (first appearance only) |
+| **截取窗口** (Capture) | Screenshot the selected window's client area |
+
+### Command-Line Capture & Click
 
 ```bash
-python workbench.py --capture <标题关键字>
-python workbench.py --click X Y <标题关键字>
+python workbench.py --capture <title keyword>
+python workbench.py --click X Y <title keyword>
 ```
 
-按窗口客户区坐标截图/点击。
+Captures or clicks using client-area coordinates.
 
 ---
 
-## 设置页签
+## Settings Tab
 
-![设置页签](screenshots/settings.png)
+![Settings tab](screenshots/settings.png)
 
-### 开机自启
+### Auto-Start at Login
 
-勾选后登录 Windows 时静默进托盘（不弹窗口、不启动别的）。
+Check "开机自启（登录后隐藏到托盘）" to start silently in the tray at Windows login. No windows opened, no terminals launched.
 
-### 提示音
+### Notification Sounds
 
-6 种内置铃声（纯 stdlib 合成，各有个性）：
+6 built-in chimes (synthesized with Python stdlib, each with a distinct character):
 
-| 名称 | 风格 |
-|------|------|
-| 清脆铃 | 上行三连铃 + 泛音微闪（默认） |
-| 柔和钟 | 低音长余韵 |
-| 上扬琶音 | C-E-G-C 轻快 |
-| 电子叮 | 短促高频 |
-| 空灵音 | 柔和五度 |
-| 低鸣号 | 低沉号角 |
+| Name | Style |
+|------|-------|
+| 清脆铃 (Crisp Bell) | Rising triple bell + harmonic shimmer (default) |
+| 柔和钟 (Soft Chime) | Low tones, long sustain |
+| 上扬琶音 (Rising Arpeggio) | C-E-G-C, bright |
+| 电子叮 (Electronic Ding) | Short, high-frequency |
+| 空灵音 (Ethereal Tone) | Soft perfect fifth |
+| 低鸣号 (Low Horn) | Deep brass-like swell |
 
-操作：
-1. 下拉选内置铃声 → 点「试听」确认效果
-2. 选「自定义…」→ 挑你自己的 .wav 文件
-3. 改完点「应用」或「确定」保存
+How to use:
+1. Select a preset from the dropdown → click **试听** (Preview) to hear it
+2. Select **自定义…** (Custom…) to pick your own `.wav` file
+3. Click **应用** (Apply) or **确定** (OK) to save
 
-> 取消播放提示音 = 静默通知，仍弹窗。
+> Turning off "播放提示音" (Play sound) = silent notifications, popup still shown.
 
 ---
 
-## 会话回跳机制
+## Session Jump-Back Mechanism
 
-工作台接收 OpenCode V2 TUI 插件和 Claude Code hooks 的结构化事件，不需要绑定窗口。新通知携带单独的跳转凭据。
+The workbench receives structured events from the OpenCode V2 TUI plugin and Claude Code hooks. No window binding is required. Each notification carries a unique routing credential.
 
 ### Windows Terminal
 
-使用 Windows UI Automation 按唯一标记选择原标签。需允许应用更新标签标题；每个 AI 客户端使用独立标签。
+Uses Windows UI Automation to select the original tab by a unique `[GB:uuid]` marker in the tab title. The app must be allowed to update tab titles. Each AI client should use a separate tab.
 
 ### WezTerm
 
-通过该实例的 mux socket 和 `WEZTERM_PANE` 定位，验证标记后调用 `wezterm cli activate-pane`，支持标签与分栏。需让 `wezterm.exe` 在 PATH 中。
+Locates the pane via the instance's mux socket and `WEZTERM_PANE` environment variable. Verifies the `[GB:uuid]` marker, then calls `wezterm cli activate-pane`. Supports tabs and splits. `wezterm.exe` must be in PATH.
 
-如果自定义标题或 Windows 前台策略阻止窗口确认/置前，会提示，而不会新开一份对话。
+If custom titles or Windows foreground policy prevent window confirmation/focus, a prompt is shown instead of opening a new session.
 
-### 其他终端
+### Other Terminals
 
-可接收事件，但没有精确回跳适配。旧版通知未记录终端实例，不能精确回跳；原客户端退出或 OpenCode 插件重载后，旧实例的通知也不猜测新的目标。
-
----
-
-## 窗口几何与列宽记忆
-
-- 主窗口大小和位置在拖动后自动保存（约 0.7 秒防抖）
-- 确定/取消/退出时也会即时保存
-- 如果上次保存的位置超出屏幕，启动时自动重置到安全位置
-- Treeview 列宽拖动后自动记忆，下次打开恢复
+Can receive events but do not support precise jump-back. Old notifications without terminal instance records cannot jump back. After the original client exits or the OpenCode plugin reloads, old notifications do not guess a new target.
 
 ---
 
-## 常见问题
+## Window Geometry & Column Width Persistence
 
-**没收到通知？**
-确认 OpenCode 已 `/reload`、Claude 已重开会话；检查 Windows 勿扰/通知设置未屏蔽"AI Workbench"。
+- Main window size and position are saved automatically after resizing (~0.7s debounce)
+- Also saved on OK / Cancel / Quit
+- If the saved position is off-screen, the app resets to a safe position on next launch
+- Treeview column widths are saved when you drag them and restored on next launch
+- Stretch columns (the last column that follows window width) are not saved to avoid feedback loops
 
-**点通知没跳到原标签？**
-该会话可能已关闭或标题被改；工具/终端类窗口需保持默认标题标记。
+---
 
-**双击启动跑错？**
-右键「修改启动路径」填完整命令（含参数），保存即生效。
+## FAQ
 
-**开机没自启？**
-去「设置」页勾选「开机自启」并点「应用/确定」。
+**No notifications?**
+Confirm OpenCode ran `/reload` and Claude sessions were restarted. Check Windows Focus Assist / notification settings.
 
-**高 DPI 下文字截断？**
-v1.2 起 Treeview 字体/行高/列宽跟随系统缩放。如果仍有问题，拖动列宽后会自动记忆。
+**Click doesn't jump to the right tab?**
+The session may have been closed or the tab title changed. The default `[GB:...]` marker must be preserved.
 
-**窗口大小弹回默认？**
-v1.3 已修复。确保使用最新版本。
+**Double-click launches the wrong app?**
+Right-click → "Edit launch path" → enter the full command with arguments. Save takes effect immediately.
+
+**Not starting at boot?**
+Go to Settings tab → check "Start at login" → click Apply or OK.
+
+**Text clipped on high-DPI?**
+Fixed in v1.2 — Treeview fonts, row heights, and column widths now follow system DPI scaling. If issues persist, drag column widths (they auto-persist).
+
+**Window size reverts to default?**
+Fixed in v1.2. Make sure you're running the latest version.
