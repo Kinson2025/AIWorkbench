@@ -1,38 +1,40 @@
 # AI Workbench
 
-> Windows 常驻托盘的 AI 开发工作台：OpenCode / Claude Code 通知回跳、终端与通用窗口布局管理、提示音自定义。
+> A Windows tray utility for AI developers: precise notifications from OpenCode / Claude Code, one-click session jump-back, terminal & window layout management, and custom notification sounds.
 
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Python](https://img.shields.io/badge/python-3.12-green)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 ![Version](https://img.shields.io/badge/version-v1.3-brightgreen)
 
-![终端页签](docs/screenshots/terminal.png)
+> **Note:** The application UI is in Chinese. This documentation is written in English for international readers.
+
+![Terminal tab](docs/screenshots/terminal.png)
 
 ---
 
-## 核心特性
+## Features
 
-- **精准通知**：本轮完成、等待授权、等待回答、出错停止四类通知，自动区分 OpenCode 与 Claude Code 来源
-- **会话回跳**：点击通知直接回到发出请求的终端标签与会话，支持 Windows Terminal（UI Automation）和 WezTerm（mux socket）
-- **窗口布局**：为终端和任意窗口保存位置/大小，新窗口首次出现即自动套用
-- **通用窗口管理**：注册任意 exe/文件/文件夹，双击启动、右键修改路径、自动归位
-- **提示音系统**：6 种内置合成铃声 + 自定义 WAV + 试听
-- **DPI 自适应**：字体、行高、列宽跟随系统缩放，高 DPI 不截断
-- **持久记忆**：窗口大小/位置、列宽、通知历史、布局配置全部持久化
+- **Smart Notifications** — Four event types (task done, waiting for permission, waiting for answer, error stop) with per-source toggles for OpenCode and Claude Code
+- **Session Jump-Back** — Click a notification to return to the exact terminal tab and session; supports Windows Terminal (UI Automation) and WezTerm (mux socket)
+- **Window Layout Management** — Save and auto-apply positions/sizes for terminals and arbitrary windows; new windows snap into place on first appearance
+- **Universal Window Registry** — Register any exe, file, or folder; double-click to launch, right-click to edit the launch path
+- **Notification Sounds** — 6 built-in synthesized chimes + custom WAV support + preview
+- **DPI-Aware** — Fonts, row heights, and column widths scale with system DPI; no text clipping
+- **Persistent Memory** — Window size/position, column widths, notification history, and layout configs all survive restarts
 
 ---
 
-## 快速开始
+## Quick Start
 
-### 方式一：下载便携包（推荐）
+### Option 1: Download Portable Package (recommended)
 
-1. 前往 [Releases](https://github.com/Kinson2025/AIWorkbench/releases/latest) 下载 `AIWorkbench-v1.3-win-x64-portable.zip`
-2. 解压到任意目录
-3. 双击 `安装.cmd`
-4. 双击 `AIWorkbench.exe` 启动
+1. Go to [Releases](https://github.com/Kinson2025/AIWorkbench/releases/latest) and download `AIWorkbench-v1.3-win-x64-portable.zip`
+2. Extract to any directory
+3. Double-click `安装.cmd` (Install)
+4. Double-click `AIWorkbench.exe` to launch
 
-### 方式二：从源码构建
+### Option 2: Build from Source
 
 ```bash
 git clone https://github.com/Kinson2025/AIWorkbench.git
@@ -41,9 +43,9 @@ pip install -r requirements.txt pyinstaller
 powershell -ExecutionPolicy Bypass -File build_exe.ps1
 ```
 
-产物在 `dist\AIWorkbench\`，双击 `安装.cmd` 即可。
+Output is in `dist\AIWorkbench\`. Double-click `安装.cmd` to install.
 
-### 方式三：Python 源码直接运行
+### Option 3: Run from Python Source
 
 ```bash
 git clone https://github.com/Kinson2025/AIWorkbench.git
@@ -53,50 +55,50 @@ python workbench.py --install
 python workbench.py
 ```
 
-> 装好后：已开着的 OpenCode 输入 `/reload`，Claude 重开一次会话，通知才会生效。
+> After installing, run `/reload` in any open OpenCode session and restart Claude Code sessions for notifications to take effect.
 
 ---
 
-## 文档
+## Documentation
 
-| 文档 | 说明 |
-|------|------|
-| [安装指南](docs/INSTALL.md) | 三种安装路径、SmartScreen 处理、卸载 |
-| [使用说明](docs/USAGE.md) | 三个页签详细操作、通知回跳机制、提示音、布局规则、FAQ |
-| [变更日志](docs/CHANGELOG.md) | v1.0 至 v1.3 的功能变化 |
-| [贡献指南](CONTRIBUTING.md) | 开发环境、测试、构建 |
-
----
-
-## 通知与会话回跳
-
-工作台接收 OpenCode V2 TUI 插件和 Claude Code hooks 的结构化事件，不需要绑定窗口。新通知携带单独的跳转凭据，点击通知后：
-
-- **Windows Terminal**：通过 UI Automation 按唯一标记选择原标签
-- **WezTerm**：通过 mux socket 和 `WEZTERM_PANE` 定位，验证标记后调用 `wezterm cli activate-pane`
-- **其他终端**：可接收通知，但不支持精确回跳
+| Document | Description |
+|----------|-------------|
+| [Installation Guide](docs/INSTALL.md) | Three install paths, SmartScreen handling, uninstall |
+| [User Guide](docs/USAGE.md) | Detailed tab-by-tab guide, notification routing, sounds, layout rules, FAQ |
+| [Changelog](docs/CHANGELOG.md) | Changes from v1.0 through v1.3 |
+| [Contributing](CONTRIBUTING.md) | Dev environment, testing, building |
 
 ---
 
-## 界面预览
+## How Notifications & Jump-Back Work
 
-| 终端 | 工具 | 设置 |
-|------|------|------|
-| ![终端](docs/screenshots/terminal.png) | ![工具](docs/screenshots/tools.png) | ![设置](docs/screenshots/settings.png) |
+The workbench receives structured events from the OpenCode V2 TUI plugin and Claude Code hooks — no window binding required. Each notification carries a unique routing credential.
 
----
-
-## 常见问题
-
-- **没收到通知？** 确认 OpenCode 已 `/reload`、Claude 已重开会话；检查 Windows 勿扰/通知设置未屏蔽"AI Workbench"。
-- **点通知没跳到原标签？** 该会话可能已关闭或标题被改；需保持默认标题标记。
-- **双击启动跑错？** 右键「修改启动路径」填完整命令（含参数），保存即生效。
-- **开机没自启？** 去「设置」页勾选「开机自启」并点「应用/确定」。
-- **SmartScreen 拦截？** 未签名 exe 可能触发提示，选「仍要运行」或加白名单。
+- **Windows Terminal** — Uses UI Automation to select the original tab by a unique marker embedded in the tab title
+- **WezTerm** — Locates the pane via mux socket and `WEZTERM_PANE`, verifies the marker, then calls `wezterm cli activate-pane`
+- **Other terminals** — Can receive notifications but do not support precise jump-back
 
 ---
 
-## 开发与测试
+## Screenshots
+
+| Terminal | Tools | Settings |
+|----------|-------|----------|
+| ![Terminal](docs/screenshots/terminal.png) | ![Tools](docs/screenshots/tools.png) | ![Settings](docs/screenshots/settings.png) |
+
+---
+
+## FAQ
+
+- **No notifications?** Confirm OpenCode ran `/reload` and Claude sessions were restarted. Check Windows Focus Assist / notification settings.
+- **Click doesn't jump to the right tab?** The session may have been closed or the tab title changed. The default title marker must be preserved.
+- **Double-click launches the wrong app?** Right-click the entry → "Edit launch path" → enter the full command with arguments.
+- **Not starting at boot?** Go to Settings → check "Start at login" → click Apply or OK.
+- **SmartScreen blocks the exe?** Unsigned executables may trigger warnings. Choose "More info" → "Run anyway", or add the folder to your antivirus whitelist.
+
+---
+
+## Development
 
 ```bash
 python -m unittest discover
@@ -105,6 +107,6 @@ python acceptance.py
 
 ---
 
-## 许可证
+## License
 
 [MIT](LICENSE)
