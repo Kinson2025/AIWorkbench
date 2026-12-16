@@ -618,7 +618,7 @@ class Panel:
         ttk.Label(flt,text="搜索").pack(side="left")
         self.skill_filter=tk.StringVar()
         self.skill_filter.trace_add("write",lambda *a:self._refresh_skill_table())
-        ttk.Entry(flt,textvariable=self.skill_filter).pack(side="left",fill="x",expand=True,padx=6)
+        ttk.Entry(flt,textvariable=self.skill_filter,width=28).pack(side="left",padx=6)
         self.skill_status=ttk.Label(page,foreground="#666");self.skill_status.pack(side="bottom",anchor="w")
         row=ttk.Frame(page);row.pack(side="bottom",anchor="w",pady=6)
         def sbtn(text,fn):
