@@ -1,33 +1,33 @@
-# 更新日志
+# Changelog
 
-## v1.3 — 提示音系统
+## v1.3 — Notification Sounds
 
-- 6 种内置铃声下拉可选：清脆铃、柔和钟、上扬琶音、电子叮、空灵音、低鸣号
-- 支持自定义 WAV 文件
-- 试听按钮
-- toast 改为静音，由程序用 winsound 播放
-- 去掉冗余说明文字
+- 6 built-in synthesized chimes selectable via dropdown (Crisp Bell, Soft Chime, Rising Arpeggio, Electronic Ding, Ethereal Tone, Low Horn)
+- Custom WAV file support
+- Preview button
+- Toast switched to silent; sound played by the app via `winsound`
+- Removed redundant description text
 
-## v1.2 — DPI 自适应与布局记忆
+## v1.2 — DPI Scaling & Layout Memory
 
-- 英文名 AIWorkbench / AI Workbench
-- Treeview 字体、行高、列宽跟随系统 DPI 缩放
-- 记住主窗口大小与位置（防屏幕外重置）
-- 列宽可拖动记忆
-- 修复几何/列宽被 persist 覆盖回弹的 bug
-- 安装/卸载.cmd 可靠自检
+- Renamed to English: AIWorkbench / AI Workbench
+- Treeview fonts, row heights, and column widths scale with system DPI
+- Main window size and position persisted (with off-screen reset)
+- Column widths draggable and auto-persisted
+- Fixed geometry/column-width being reverted by `persist()`
+- Reliable self-check in 安装.cmd / 卸载.cmd
 
-## v1.1 — 移除默认 Godot
+## v1.1 — Remove Default Godot
 
-- 不再预置 Godot 窗口条目
+- Godot no longer pre-registered as a window entry
 
-## v1.0 — 三页工作台
+## v1.0 — Three-Tab Workbench
 
-- 终端页签：OpenCode / Claude Code 独立通知开关，四类通知
-- 终端窗口布局：设置/应用/自动套用
-- 工具页签：通用窗口布局注册表，双击启动，右键修改路径
-- 设置页签：开机自启
-- 托盘稳定：左键打开，右键菜单退出
-- 会话回跳：Windows Terminal（UI Automation）、WezTerm（mux socket）
-- 通知历史：多选删除、清空、双击回跳
-- 便携包：PyInstaller onedir，免 Python 运行
+- Terminal tab: independent OpenCode / Claude Code notification toggles, four event types
+- Terminal window layout: set / apply / auto-apply
+- Tools tab: universal window layout registry, double-click launch, right-click edit path
+- Settings tab: auto-start at login
+- Stable tray: left-click to open, right-click menu to quit
+- Session jump-back: Windows Terminal (UI Automation), WezTerm (mux socket)
+- Notification history: multi-select delete, clear, double-click to jump
+- Portable package: PyInstaller onedir, no Python required on target
