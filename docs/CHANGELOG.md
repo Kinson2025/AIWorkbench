@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## v1.4 — Skills Manager
 
 - New **Skills** tab: list OpenCode skills for a chosen location (user dir or project), with source classification (built-in / plugin / user-global / compat / project / MCP) and cold-location retry
 - Enable / disable / reset a skill by writing a single `// aiworkbench`-marked permission rule into the global `opencode.jsonc`
+- Multi-select (Ctrl/Shift) for batch enable / disable / reset in one confirmed write
 - Byte-preserving JSONC editing: comments, key order, indentation, CRLF/LF, and BOM survive a disable→enable→reset round-trip; atomic write + backup + post-write validation
 - Search box, double-click to open `SKILL.md`, reveal in Explorer; graceful "not connected" handling when OpenCode is unavailable
+- Action rows and status bars stay visible when the window is shortened (bottom-anchored layout)
 
 ## v1.3 — Notification Sounds
 
